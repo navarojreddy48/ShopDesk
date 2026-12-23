@@ -21,3 +21,4 @@ legacy-data/
 *.pfx
 *.p12
 .npmrc
+release/

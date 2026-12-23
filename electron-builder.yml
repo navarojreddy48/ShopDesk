@@ -1,0 +1,31 @@
+appId: com.shopdesk.desktop
+productName: ShopDesk
+copyright: ShopDesk
+directories:
+  buildResources: installer
+  output: release
+# Only the built app goes in. Shop data in legacy-data must never be added here.
+files:
+  - build/desktop/**
+  - build/shared/**
+  - dist/**
+  - package.json
+asar: true
+npmRebuild: false
+win:
+  target: nsis
+  icon: installer/icon.png
+  artifactName: ShopDesk-Setup-${version}.${ext}
+nsis:
+  oneClick: true
+  perMachine: false
+  createDesktopShortcut: true
+  shortcutName: ShopDesk
+  # Records in %APPDATA%\shopdesk stay when the app is removed.
+  deleteAppDataOnUninstall: false
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true

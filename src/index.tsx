@@ -47,7 +47,7 @@ function App(){
    set(r.view)
    if(!r.view.me){enter(false);go('Overview');note('')}
    if(r.error)fail(r.error)
-   else if(!silent&&r.view.me)note(({master:'Master record saved',tax:'Purchase tax saved',cash:'Cash book updated',settle:'Entry recorded',sale:data&&typeof data==='object'&&'revision' in data?'Bill updated':'Sale posted',purchase:data&&typeof data==='object'&&'previous' in data?'Purchase entry updated':'Purchase entry posted',party:'Profile saved',opening:'Opening balance saved',openYear:'Year opening saved',product:'Product saved',lot:'Batch added',move:'Stock updated',business:'Business details saved',year:'Financial year selected',backup:'Encrypted backup verified',restore:'Snapshot restored',check:'Database integrity checks passed',scan:'Year inventory recorded',access:'Sign-in preference saved',password:'Password changed'} as Record<string,string>)[cmd]||'')
+   else if(!silent&&r.view.me)note(({master:'Master record saved',tax:'Purchase tax saved',cash:'Cash book updated',settle:'Entry recorded',sale:data&&typeof data==='object'&&'revision' in data?'Bill updated':'Sale posted',purchase:data&&typeof data==='object'&&'previous' in data?'Purchase entry updated':'Purchase entry posted',party:'Profile saved',opening:'Opening balance saved',openYear:'Year opening saved',product:'Product saved',lot:'Batch added',move:'Stock updated',business:'Business details saved',year:'Financial year selected',backup:'Encrypted backup verified',backupKey:'Backup password saved and verified',restore:'Snapshot restored',check:'Database integrity checks passed',scan:'Year inventory recorded',access:'Sign-in preference saved',password:'Password changed'} as Record<string,string>)[cmd]||'')
    return !r.error
   }catch{set(undefined);fail('Cannot reach the local workspace. Restart ShopDesk.');return false}
   finally{if(!silent)wait(false)}
@@ -107,7 +107,7 @@ function App(){
  <form className="panel" onSubmit={form('access')}>
  <h3>Startup password · {v.automatic?'Off':'On'}</h3>
  <p>{v.automatic?'ShopDesk opens directly at financial year selection. Anyone using this Windows account can access your records.':'Turning this off lets anyone using this Windows account open ShopDesk without signing in.'}</p>
- <p>Keep your owner password for encrypted backups, restores and changing this setting.</p>
+ <p>Keep your owner password for restores and changing this setting. Backups use their own password, set under Backups.</p>
  <input type="hidden" name="mode" value={v.automatic?'require':'skip'}/>
  <label>Confirm owner password<input name="old" type="password" required maxLength={128} autoComplete="current-password"/></label>
  <button disabled={busy}>{v.automatic?'Enable password':'Disable password'}</button></form>

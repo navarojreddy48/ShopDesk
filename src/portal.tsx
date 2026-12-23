@@ -4,6 +4,7 @@ import {shortcuts,buying} from '../shared/history'
 import {Search,Building2,CalendarDays,LogOut,Users,ShoppingCart,Truck,Boxes,ChartColumn,Database,ArrowUpRight} from 'lucide-react'
 import type {View} from '../shared/types'
 import {YearNotice} from './yearOpening'
+import {BackupNotice} from './recovery'
 import {followUps} from '../shared/settlement'
 import {report} from '../shared/reports'
 import {money} from '../shared/payables'
@@ -79,6 +80,7 @@ export function Dashboard({v,go,change,logout,open}:{open:(i:number,month:string
  <main><div className="dashTitle"><div><h2>Dashboard Overview</h2><p>{today.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · Test workspace</p></div><Launch go={go}/></div>
  {!m&&<p>Showing totals for FY {year}–{year+1}. Choose the current year for daily figures.</p>}
  <YearNotice v={v} go={go}/>
+ <BackupNotice v={v} go={go}/>
  {v.originalError&&<p role="alert">Original documents unavailable. Check the archive.</p>}
  <DashboardStats annual={r.total} due={due} monthly={m} v={v} day={day} active={!!m} months={points} payable={r.balances.reduce((n,b)=>b.net<0n?n-b.net:n,0n)} go={go}/>
  <Highlights v={v} day={day} open={open}/>
@@ -93,5 +95,5 @@ export function Dashboard({v,go,change,logout,open}:{open:(i:number,month:string
  {!!v.originals?.length&&<div className="liveStrip"><strong>FY {year}–{year+1} · Net sales {money(r.total.sales-r.total.credits)}</strong><button onClick={()=>go('Invoices')}>{v.originals.filter(x=>x.type==='SV').length} original sales</button><button onClick={()=>go('View Purchases')}>{v.originals.filter(x=>x.type==='DR').length} goods receipts</button><button onClick={()=>go('Products')}>{v.inventory!.products.length} products</button><button onClick={()=>go('Account Master')}>{v.book!.people.length} contacts</button></div>}
  <h2>System Modules</h2>
  <div className="modules">{groups.map(([name,Icon,color,links])=><article key={name}><h3><Icon className={color}/>{name}</h3>{links.map(n=><button key={n} onClick={()=>go(n)}>{n}<ArrowUpRight size={15}/></button>)}</article>)}</div>
- <footer>ShopDesk 0.17.0 · Local database</footer></main></div>
+ <footer>ShopDesk 0.18.0 · Local database</footer></main></div>
 }

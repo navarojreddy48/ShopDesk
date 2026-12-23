@@ -1,8 +1,42 @@
 import {showTime} from '../shared/dates'
 import {useState} from 'react'
+import {backupPasswordProblem,suggestBackupPassword} from '../shared/backupPassword'
 import type {View,Command} from '../shared/types'
 type Props={v:View,busy:boolean,send:(cmd:Command,data?:unknown)=>Promise<boolean>}
 const stamp=(iso:string|number)=>showTime(iso)
+export function BackupNotice({v,go}:{v:View,go:(tab:string)=>void}){
+ const state=v.backupLock?.state
+ if(!state||state==='ready')return null
+ return <div className="warn yearNotice"><span>{state==='broken'?'Backups are paused. This Windows account cannot unlock the backup password.':'Your backups open with your sign-in password. If a copy is lost or stolen, a short password can be guessed.'}</span>
+ <button onClick={()=>go('Backups')}>{state==='broken'?'Set it again':'Set backup password'}</button></div>
+}
+function BackupPassword({v,busy,send}:Props){
+ const [value,set]=useState(''),[again,repeat]=useState(''),[shown,show]=useState(false),[problem,warn]=useState('')
+ const lock=v.backupLock!,ready=lock.state==='ready'
+ const form=<form onSubmit={async e=>{
+  e.preventDefault()
+  const f=new FormData(e.currentTarget),form=e.currentTarget
+  const wrong=value!==again?'The backup passwords do not match.':backupPasswordProblem(value,[v.me!.name,v.shop||''])
+  warn(wrong)
+  if(!wrong&&await send('backupKey',{old:f.get('backupOwner'),password:value,relock:f.has('relock')})){set('');repeat('');show(false);form.reset()}
+ }}>
+ <label>{ready?'New backup password':'Backup password'}<input name="backupPass" type={shown?'text':'password'} autoComplete="new-password" required maxLength={128} value={value} onChange={e=>set(e.target.value)} placeholder="At least 12 characters"/></label>
+ <label>Confirm backup password<input name="backupAgain" type={shown?'text':'password'} autoComplete="new-password" required maxLength={128} value={again} onChange={e=>repeat(e.target.value)}/></label>
+ <div className="actions"><button type="button" className="secondary" onClick={()=>{const x=suggestBackupPassword();set(x);repeat(x);show(true);warn('')}}>Suggest one</button>
+ <button type="button" className="secondary" aria-pressed={shown} onClick={()=>show(!shown)}>{shown?'Hide password':'Show password'}</button></div>
+ <label>Current sign-in password<input name="backupOwner" type="password" autoComplete="current-password" required maxLength={128}/></label>
+ <label className="checkline"><input type="checkbox" name="relock" defaultChecked/>Also protect the copies already in this backup folder</label>
+ <label className="checkline"><input type="checkbox" name="written" required/>I have written this password down and will keep it away from this PC</label>
+ <p>Nobody can recover a forgotten backup password. Copies on other drives keep the password they were made with.</p>
+ {problem&&<p role="alert">{problem}</p>}
+ <div className="actions"><button disabled={busy}>{ready?'Save new backup password':'Set backup password'}</button></div></form>
+ return <article><h3>Backup password · {ready?'On':lock.state==='broken'?'Needs attention':'Not set'}</h3>
+ {lock.state==='broken'&&<p role="alert">Backups are paused because this Windows account cannot unlock the backup password. Set it again to continue.</p>}
+ <p>{ready?'New copies open only with your backup password. ShopDesk remembers it on this PC, so hourly copies need no prompt.':'Set a long password used only for backups. Your sign-in password can stay short.'}</p>
+ {!!lock.weak.length&&<p className="warn">{lock.weak.length} {lock.weak.length===1?'copy still opens':'copies still open'} with a sign-in password.</p>}
+ {!!v.relocked&&v.relocked.done+v.relocked.left>0&&<p role="status">{v.relocked.done} older {v.relocked.done===1?'copy':'copies'} protected with the new password.{v.relocked.left?' '+v.relocked.left+' could not be changed because an earlier password locked '+(v.relocked.left===1?'it':'them')+'.':''}</p>}
+ {ready?<details className="changeLock"><summary>Change backup password</summary>{form}</details>:form}</article>
+}
 export function RecoveryPanel({v,busy,send}:Props){
  const [pick,choose]=useState('external')
  const [opened,show]=useState(false)
@@ -23,10 +57,11 @@ export function RecoveryPanel({v,busy,send}:Props){
  <p>Encrypted snapshots run hourly while signed in. Older hourly copies are thinned to one a day after two days and one a month after 90 days. Manual and safety copies are kept. Copy a verified file to another drive for protection against disk failure.</p>
  <p>Check database verifies saved transactions and their stock links without changing your bills.</p>
  <div className="actions"><button disabled={busy} onClick={()=>send('backup')}>Back up now</button><button className="secondary" onClick={()=>send('folder')}>Open folder</button><button className="secondary" onClick={()=>send('check')}>Check database</button></div></article></>}
+ {!v.first&&v.backupLock&&<BackupPassword v={v} busy={busy} send={send}/>}
  {v.verification&&<article role="status"><h3>Transaction checks passed</h3><p>{v.verification}</p><p>Replayed in a separate temporary database. Archive-only documents excluded.</p></article>}
- <article><h3>Verify a backup</h3><p>Use the owner password from the date of the backup. Verification only opens a preview.</p>
+ <article><h3>Verify a backup</h3><p>Use your backup password. Copies made before you set one need the sign-in password from their date. Verification only opens a preview.</p>
  <form onSubmit={e=>{e.preventDefault();const password=new FormData(e.currentTarget).get('secret');send(pick==='external'?'external':'preview',{file:pick,password})}}>
- {!v.first&&<label>Snapshot<select value={pick} onChange={e=>choose(e.target.value)}><option value="external">Choose a file on this computer…</option>{files.map(f=><option key={f} value={f}>{stamp(+f.slice(0,13))} · {f.split('-')[1]} · {f.slice(0,13).slice(-3)}</option>)}</select></label>}
+ {!v.first&&<label>Snapshot<select value={pick} onChange={e=>choose(e.target.value)}><option value="external">Choose a file on this computer…</option>{files.map(f=><option key={f} value={f}>{stamp(+f.slice(0,13))} · {f.split('-')[1]} · {f.slice(0,13).slice(-3)}{v.backupLock?.weak.includes(f)?' · sign-in password':''}</option>)}</select></label>}
  <label>Backup password<input name="secret" type="password" autoComplete="off" required maxLength={128}/></label>
  <div className="actions"><button disabled={busy}>{pick==='external'?'Choose file and verify':'Verify snapshot'}</button>
  {v.first&&<button className="secondary" type="button" onClick={()=>show(false)}>Cancel</button>}</div></form></article>

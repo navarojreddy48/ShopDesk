@@ -7,7 +7,7 @@ const file=path.join(tmp,'fixture.sqlite')
 let db=new Store(file)
 const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost/'})
 for(const k of ['window','document','HTMLElement','Node','FormData','MutationObserver'])global[k]=dom.window[k]
-window.desk=Object.fromEntries(['setup','login','logout','status','settings','access','password','business','year','check','backup','preview','restore','cancel','product','lot','move','party','opening','purchase','sale','settle','cash','tax','master'].map(c=>[c,d=>Promise.resolve(db.dispatch(c,d))]))
+window.desk=Object.fromEntries(['setup','login','logout','status','settings','access','password','business','year','check','backup','backupKey','preview','restore','cancel','product','lot','move','party','opening','purchase','sale','settle','cash','tax','master'].map(c=>[c,d=>Promise.resolve(db.dispatch(c,d))]))
 require.extensions['.css']=()=>{}
 fs.copyFileSync('src/style.css','build/src/style.css')
 const {screen}=require('@testing-library/react')

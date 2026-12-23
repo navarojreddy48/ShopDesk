@@ -1,22 +1,18 @@
 {
  "name": "shopdesk",
- "version": "0.17.0",
+ "version": "0.18.0",
  "private": true,
  "main": "build/desktop/main.js",
  "scripts": {
   "build": "tsc && rsbuild build",
   "start": "npm run build && electron .",
-  "test": "npm run build && node --test tests/yearOpening.cjs tests/hardening.cjs tests/entryChecks.cjs tests/ageing.cjs tests/hsn.cjs tests/core.cjs tests/recovery.cjs tests/inventory.cjs tests/parties.cjs tests/purchases.cjs tests/sales.cjs tests/settlement.cjs tests/reports.cjs tests/cash.cjs tests/tax.cjs tests/history.cjs tests/master.cjs tests/migration.cjs tests/legacy.cjs && node tests/ui.cjs",
-  "smoke": "node tests/smoke.cjs && node tests/year-smoke.cjs"
+  "test": "npm run build && node --test tests/backupLock.cjs tests/yearOpening.cjs tests/hardening.cjs tests/entryChecks.cjs tests/ageing.cjs tests/hsn.cjs tests/core.cjs tests/recovery.cjs tests/inventory.cjs tests/parties.cjs tests/purchases.cjs tests/sales.cjs tests/settlement.cjs tests/reports.cjs tests/cash.cjs tests/tax.cjs tests/history.cjs tests/master.cjs tests/migration.cjs tests/legacy.cjs && node tests/ui.cjs",
+  "smoke": "node tests/smoke.cjs && node tests/year-smoke.cjs",
+  "dist": "npm run build && electron-builder --win nsis --x64 --publish never && node tests/packaged.cjs"
  },
  "dependencies": {
   "@node-rs/argon2": "2.2.2",
   "exceljs": "^4.4.0",
-  "lucide-react": "1.90.0",
-  "pdfjs-dist": "^6.5.438",
-  "qrcode.react": "^4.2.0",
-  "react": "19.3.1",
-  "react-dom": "19.3.1",
   "zod": "4.6.7"
  },
  "devDependencies": {
@@ -32,11 +28,19 @@
   "class-variance-authority": "0.7.1",
   "clsx": "2.1.1",
   "electron": "45.7.0",
+  "electron-builder": "26.18.0",
   "jsdom": "26.1.0",
+  "lucide-react": "1.90.0",
+  "pdfjs-dist": "^6.5.438",
   "playwright-core": "1.66.0",
+  "qrcode.react": "^4.2.0",
+  "react": "19.3.1",
+  "react-dom": "19.3.1",
   "tailwind-merge": "3.7.3",
   "tailwindcss": "4.3.5",
   "tw-animate-css": "1.4.0",
   "typescript": "5.9.3"
- }
+ },
+ "description": "Desktop billing for agricultural shops",
+ "author": "ShopDesk"
 }

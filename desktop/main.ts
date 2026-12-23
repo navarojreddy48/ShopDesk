@@ -8,6 +8,7 @@ import {migration} from './migration'
 import {Notice} from './inventory'
 import {Store} from './store'
 import {errorLog} from './diagnostics'
+import {useCatalogue} from './hsn2026'
 import type {Command} from '../shared/types'
 let store:Store|undefined,main:BrowserWindow|undefined
 const log=errorLog(join(app.getPath('userData'),'errors.log'))
@@ -17,6 +18,8 @@ if(!app.requestSingleInstanceLock())app.quit()
 else app.whenReady().then(async()=>{
  const workspace=join(app.getPath('userData'),'workspace.sqlite')
  const archive=join(app.getPath('userData'),'legacy.sqlite')
+ const catalogue=join(app.getPath('userData'),'hsn-catalogue.json')
+ if(app.isPackaged){app.setAppUserModelId('com.shopdesk.desktop');useCatalogue(catalogue)}
  const db=store=new Store(workspace,safeStorage,log)
  db.openLocal()
  const url=pathToFileURL(join(app.getAppPath(),'dist','index.html')).href
@@ -95,7 +98,7 @@ else app.whenReady().then(async()=>{
   try{return {preview:migration(selected.filePaths[0],view)}}
   catch(err){return {error:err instanceof Notice?err.message:'Cannot read this folder. Choose an extracted legacy year.'}}
  })
- const keys:Command[]=['status','login','setup','logout','settings','access','password','business','year','backup','preview','restore','check','folder','external','scan','cancel','product','lot','move','party','opening','openYear','purchase','billCopy','sale','settle','cash','tax','master']
+ const keys:Command[]=['status','login','setup','logout','settings','access','password','business','year','backup','backupKey','preview','restore','check','folder','external','scan','cancel','product','lot','move','party','opening','openYear','purchase','billCopy','sale','settle','cash','tax','master']
  for(const key of keys)ipcMain.handle('desk:'+key,async(e,data)=>{
   if(e.sender!==win.webContents||e.senderFrame!==win.webContents.mainFrame||e.senderFrame.url!==url)throw Error('Invalid sender')
   if(key==='folder'||key==='external'||key==='scan'){
@@ -111,7 +114,7 @@ else app.whenReady().then(async()=>{
   }
   if(key==='logout'){cachedKey='';wrapped=''}
   const result=db.dispatch(key,data)
-  if((key==='status'||key==='login')&&result.view.me&&existsSync(archive)){
+  if((key==='status'||key==='login')&&result.view.me&&existsSync(archive)&&(!app.isPackaged||existsSync(catalogue))){
    try{
     if(db.reconcileHsn(()=>originalReader(archive,db.workspaceId(),cache)))return db.dispatch('status')
    }catch{return {...result,error:'HSN sync failed. No HSN changes saved. Check the original archive and backup folder.'}}
@@ -121,6 +124,6 @@ else app.whenReady().then(async()=>{
  const timer=setInterval(()=>{try{db.recovery.due()}catch(e){log('scheduled backup',e)}},60000)
  win.on('closed',()=>clearInterval(timer))
  await win.loadURL(url)
-}).catch(e=>{log('startup',e);dialog.showErrorBox('ShopDesk','Workspace could not open. Nothing was changed.\n\nRecords: '+join(app.getPath('userData'),'workspace.sqlite')+'\nBackups: workspace.sqlite.backups in the same folder\nDetails: errors.log in the same folder\n\nKeep all of these files. See Backup and recovery in README.md.');app.quit()})
+}).catch(e=>{log('startup',e);dialog.showErrorBox('ShopDesk','Workspace could not open. Nothing was changed.\n\nRecords: '+join(app.getPath('userData'),'workspace.sqlite')+'\nBackups: workspace.sqlite.backups in the same folder\nDetails: errors.log in the same folder\n\nCopy this whole folder to another drive before trying again.');app.quit()})
 app.on('window-all-closed',()=>app.quit())
 app.on('will-quit',()=>store?.close())

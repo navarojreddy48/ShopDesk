@@ -21,6 +21,7 @@ import {migrateEvents,entries,writeEvent,lateReturns,laterEntries} from './settl
 import {carryTable,openingItems,started,yearBooks} from './yearBooks'
 import {openYear,yearPlan} from './yearOpening'
 import {available} from '../shared/master'
+import {backupPasswordProblem} from '../shared/backupPassword'
 export class Store{
  private db:DatabaseSync
  recovery!:Recovery
@@ -36,7 +37,7 @@ export class Store{
   this.db.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=3000;')
   const version=this.db.prepare('PRAGMA user_version').get()!.user_version
   this.recovery=new Recovery(this.db,path+'.backups',vault)
-  if(Number(version)<=11)this.db.exec('CREATE TABLE IF NOT EXISTS entry_drafts(scope TEXT, request TEXT, payload BLOB NOT NULL, PRIMARY KEY(scope,request)) STRICT; CREATE TABLE IF NOT EXISTS purchase_adjustments(document INTEGER PRIMARY KEY REFERENCES purchase_docs(id) ON DELETE CASCADE,data TEXT NOT NULL) STRICT; CREATE TABLE IF NOT EXISTS bill_copies(period INTEGER,id TEXT,ref TEXT,data TEXT NOT NULL,PRIMARY KEY(period,id,ref)) STRICT; CREATE TABLE IF NOT EXISTS local_access(id INTEGER PRIMARY KEY CHECK(id=1), token BLOB NOT NULL) STRICT; CREATE TABLE IF NOT EXISTS business_secret(id INTEGER PRIMARY KEY CHECK(id=1), sealed BLOB NOT NULL) STRICT; CREATE TABLE IF NOT EXISTS customer_secrets(party INTEGER PRIMARY KEY REFERENCES parties(id) ON DELETE CASCADE,sealed BLOB NOT NULL) STRICT')
+  if(Number(version)<=11)this.db.exec('CREATE TABLE IF NOT EXISTS entry_drafts(scope TEXT, request TEXT, payload BLOB NOT NULL, PRIMARY KEY(scope,request)) STRICT; CREATE TABLE IF NOT EXISTS purchase_adjustments(document INTEGER PRIMARY KEY REFERENCES purchase_docs(id) ON DELETE CASCADE,data TEXT NOT NULL) STRICT; CREATE TABLE IF NOT EXISTS bill_copies(period INTEGER,id TEXT,ref TEXT,data TEXT NOT NULL,PRIMARY KEY(period,id,ref)) STRICT; CREATE TABLE IF NOT EXISTS backup_access(id INTEGER PRIMARY KEY CHECK(id=1), salt BLOB NOT NULL, sealed BLOB NOT NULL) STRICT; CREATE TABLE IF NOT EXISTS local_access(id INTEGER PRIMARY KEY CHECK(id=1), token BLOB NOT NULL) STRICT; CREATE TABLE IF NOT EXISTS business_secret(id INTEGER PRIMARY KEY CHECK(id=1), sealed BLOB NOT NULL) STRICT; CREATE TABLE IF NOT EXISTS customer_secrets(party INTEGER PRIMARY KEY REFERENCES parties(id) ON DELETE CASCADE,sealed BLOB NOT NULL) STRICT')
   if(version===11)return
   if(version===10){migrateMaster(this.db);return}
   if(version===9){migrateTax(this.db);migrateMaster(this.db);return}
@@ -153,7 +154,8 @@ export class Store{
   const before=year&&info.years.includes(year-1)?yearBooks(this.db,year-1):undefined
   const across=year?{yearPlan:yearPlan(this.db,year,this.now(),before),nextStarted:started(this.db,year+1),late:{...lateReturns(this.db,year),billing:billingFor(this.db,year-1)},
    later:laterEntries(this.db,year),sourceUse:sourceUse(this.db,year),sourceRefs:sourceRefs(this.db,year),openingItems:openingItems(this.db,year)}:{}
-  return {...across,priorClosing:info.active?priorClosing(this.db,info.active,before):{},copies:billCopies(this.db).filter(c=>c.period===info.active),automatic:!!this.db.prepare('SELECT 1 FROM local_access').get(),protectedIds:this.db.prepare('SELECT party FROM customer_secrets').all().map(r=>Number(r.party)),first:false,shop:config.shop,me:{name:config.name},events,masters:extra,tax:reviews(this.db),cash:cashEntries(this.db),settlements:entries(this.db),sales:sales(this.db),purchases:purchases(this.db),book:directory,inventory:catalog,profile:info,backups:this.recovery.list()}
+  const files=this.recovery.list()
+  return {...across,backupLock:this.recovery.lockStatus(files),priorClosing:info.active?priorClosing(this.db,info.active,before):{},copies:billCopies(this.db).filter(c=>c.period===info.active),automatic:!!this.db.prepare('SELECT 1 FROM local_access').get(),protectedIds:this.db.prepare('SELECT party FROM customer_secrets').all().map(r=>Number(r.party)),first:false,shop:config.shop,me:{name:config.name},events,masters:extra,tax:reviews(this.db),cash:cashEntries(this.db),settlements:entries(this.db),sales:sales(this.db),purchases:purchases(this.db),book:directory,inventory:catalog,profile:info,backups:files}
  }
  private verify(user:string,secret:string){
   const row=this.db.prepare('SELECT digest FROM workspace WHERE name=?').get(user)
@@ -189,6 +191,17 @@ export class Store{
      if(v.first){this.current=owner;this.recovery.unlock(a.password)}
      return {view:this.view()}
     }
+   }
+   if(v.me&&cmd==='backupKey'){
+    const a=z.strictObject({old:z.string().min(1).max(128),password:z.string().max(1000),relock:z.boolean()}).parse(input)
+    this.verify(v.me.name,a.old)
+    if(a.password===a.old)throw new Notice('Choose a backup password that is different from your sign-in password.')
+    const shop=String(this.db.prepare('SELECT shop FROM workspace').get()!.shop)
+    const problem=backupPasswordProblem(a.password,[v.me.name,shop,a.old])
+    if(problem)throw new Notice(problem)
+    const relocked=this.recovery.changeLock(a.password,a.relock)
+    this.audit('Backup password set · '+relocked.done+' older copies protected again')
+    return {view:{...this.view(),relocked}}
    }
    if(v.me&&cmd==='backup'){this.recovery.save('manual');return {view:this.view()}}
    if(v.me&&cmd==='check'){

@@ -955,3 +955,6 @@ html:has(.sellWork,.buyWork){scroll-padding-bottom:calc(84px*var(--scale))}
 .portalDesk>main,.home>header,.home>main,.welcome .entry,.previewBar{zoom:var(--scale)}
 }
 @media screen and (min-width:3200px){:root{--scale:1.75}}
+
+.changeLock summary{cursor:pointer;width:fit-content;font-weight:600;color:#166534}
+.changeLock[open] summary{margin-bottom:16px}

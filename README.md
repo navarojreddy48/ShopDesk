@@ -2,9 +2,19 @@
 
 ShopDesk is a Windows desktop billing application for agricultural retailers and wholesalers. A single owner can manage fertilizer, seed, pesticide and other product sales, receive purchases, track stock by batch, collect dues and review performance by financial year. Records are stored locally in SQLite.
 
-**Version 0.17.0 · Development preview through Phase 6.** Use a test workspace. Printed documents retain the test-copy warning. GST checks run offline and do not establish registration, certify tax treatment or submit returns.
+**Version 0.18.0 · Development preview through Phase 6.** Use a test workspace. Printed documents retain the test-copy warning. GST checks run offline and do not establish registration, certify tax treatment or submit returns.
 
 [Quick start](#quick-start) · [Feature guide](#feature-guide) · [Keyboard shortcuts](#keyboard-shortcuts) · [Owner guide](docs/owner-guide.md) · [Backup and recovery](#backup-and-recovery)
+
+## Install on a shop PC
+
+1. Close ShopDesk if it is open, then run `ShopDesk-Setup-<version>.exe`. It installs for the current Windows user and needs no administrator password.
+2. The installer is not code-signed. Windows can show **Windows protected your PC**. Continue only with a file you built or received directly, through **More info → Run anyway**.
+3. Open ShopDesk from the desktop or Start menu. It uses the existing records in `%APPDATA%\shopdesk`.
+
+To update, run the newer installer over the installed version. To go back, run the earlier installer, provided the newer version has not changed the database format. Back up first in both cases. Uninstalling removes the program and keeps the records.
+
+To build the installer, run `npm ci` and `npm run dist`. The file is written to `release`, which Git ignores, and the packaged app is tested on a temporary workspace. Shop data is never added to it. An installed copy reads the optional product-to-HSN file from `%APPDATA%\shopdesk\hsn-catalogue.json`.
 
 ## Quick start
 
@@ -104,7 +114,11 @@ Inspect extracted DBF folders, preview migration by financial year and search or
 
 The active database is normally `%APPDATA%\shopdesk\workspace.sqlite`. The SQLite file itself is unencrypted. Protect the Windows account and keep the database and its related files together.
 
-- Create and verify encrypted `.shopdesk` snapshots. Retain the password used for each snapshot and keep a separate copy off the computer.
+- Set a **backup password** in Backups. It needs at least 12 characters and is separate from the sign-in password, which can stay short. ShopDesk keeps the derived key under Windows encryption, so hourly copies need no prompt. Until it is set, copies open with the sign-in password.
+- Write the backup password down and keep it away from the PC. It cannot be recovered. Setting it can also protect the copies already in the backup folder. Copies on other drives keep their old password, so replace or destroy them.
+- Create and verify encrypted `.shopdesk` snapshots and keep a separate copy off the computer.
+- Versions before 0.18.0 cannot open copies made with a backup password. Version 0.18.0 opens both kinds.
+- The backup password does not protect the live database. Aadhaar and bank account numbers inside it are still encrypted with the sign-in password. Turn on BitLocker or Windows device encryption.
 - Snapshots are compressed. Versions built before this change cannot open new snapshots, while this version opens both formats.
 - Hourly copies are kept in full for two days, then one per day for 90 days and one per month after that. Manual and safety copies are never removed automatically.
 - A draft saved under a different Windows profile cannot be decrypted. Backups skip it, and recovery history shows how many were skipped. Posted records are always included.
@@ -125,6 +139,7 @@ ShopDesk uses Electron, React, TypeScript, Rsbuild and SQLite. [desktop](desktop
 npm run build
 npm test
 npm run smoke
+npm run dist
 ```
 
 For a focused Electron print and GST check, run the following after building.

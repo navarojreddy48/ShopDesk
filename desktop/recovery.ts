@@ -2,10 +2,11 @@ import {masters,masterSchema,restoreMasters} from './master'
 import {reviews,postTax,taxSchema} from './tax'
 import {cashEntries,postCash,cashSchema} from './cash'
 import {DatabaseSync} from 'node:sqlite'
-import {createHmac,randomUUID,randomBytes,createCipheriv,createDecipheriv,scryptSync,createHash} from 'node:crypto'
+import {createHmac,randomUUID,randomBytes,createCipheriv,createDecipheriv,createHash} from 'node:crypto'
 import {gzipSync,gunzipSync} from 'node:zlib'
 import {join} from 'node:path'
-import {mkdirSync,readFileSync,writeFileSync,renameSync,readdirSync,statSync,lstatSync,rmSync} from 'node:fs'
+import {mkdirSync,readFileSync,writeFileSync,renameSync,readdirSync,statSync,lstatSync,rmSync,openSync,readSync,closeSync} from 'node:fs'
+import {backupKey,decrypt,encrypt,identityOf,isLocked,newLock,saltOf,signInKey,type Lock} from './backupLock'
 import {z} from 'zod'
 
 import {stockSchema,stock,importStock,Notice} from './inventory'
@@ -137,22 +138,16 @@ export function profile(db:DatabaseSync){
  return {...p,billing:billingRows(db).find(row=>row.period===p.active)?.bases,legacyProfile:legacyDetails(db),years,stats:{...stats},log}
 }
 const pattern=/^\d{13}-(manual|hourly|safety)-[a-f0-9-]{36}\.shopdesk$/
-const derive=(pass:string,id:string)=>scryptSync(pass,'ShopDesk-v3:'+id,32,{N:32768,r:8,p:2,maxmem:64*1024*1024})
+const derive=signInKey
 const maxFile=64*1024*1024,maxContent=400*1024*1024
-function seal(data:Snapshot,key:Buffer){
- const iv=randomBytes(12),id=Buffer.from(data.identity)
- const c=createCipheriv('aes-256-gcm',key,iv)
- c.setAAD(id)
- const payload=Buffer.concat([c.update(gzipSync(JSON.stringify(data))),c.final()])
- return Buffer.concat([id,iv,c.getAuthTag(),payload])
+function seal(data:Snapshot,key:Buffer,salt?:Buffer){
+ return encrypt(gzipSync(JSON.stringify(data)),data.identity,key,salt)
 }
 function open(bytes:Buffer,key:Buffer){
- const d=createDecipheriv('aes-256-gcm',key,bytes.subarray(36,48))
- d.setAAD(bytes.subarray(0,36));d.setAuthTag(bytes.subarray(48,64))
- const plain=Buffer.concat([d.update(bytes.subarray(64)),d.final()])
+ const plain=decrypt(bytes,key)
  // Snapshots made before compression start with a JSON brace.
  const data=snapshot.parse(JSON.parse((plain[0]===0x1f&&plain[1]===0x8b?gunzipSync(plain,{maxOutputLength:maxContent}):plain).toString()))
- if(data.identity!==bytes.subarray(0,36).toString())throw Error()
+ if(data.identity!==identityOf(bytes))throw Error()
  return data
 }
 // Keep every hourly copy for two days, then the last of each day for 90 days and the last of each month.
@@ -173,6 +168,8 @@ export class Recovery{
  private key?:Buffer
  private skipped=0
  private pending?:Snapshot
+ private pendingLock?:Lock
+ private headers=new Map<string,boolean>()
  private last=0
  constructor(private db:DatabaseSync,readonly folder:string,private vault?:Pick<typeof import('electron').safeStorage,'isEncryptionAvailable'|'encryptString'|'decryptString'>){}
  private snapshot(){
@@ -268,8 +265,81 @@ export class Recovery{
   this.clear();this.key=root
  }
  unlock(password:string){this.clear();this.key=derive(password,this.identity())}
- clear(){this.key?.fill(0);this.key=undefined;this.pending=undefined}
- cancel(){this.pending=undefined}
+ clear(){this.key?.fill(0);this.key=undefined;this.cancel()}
+ cancel(){this.pending=undefined;this.pendingLock?.key.fill(0);this.pendingLock=undefined}
+ // The key made from the backup password is kept under Windows encryption, so hourly copies need no prompt.
+ private storeLock(lock:Lock){
+  if(!this.vault?.isEncryptionAvailable())throw new Notice('Windows secure storage is unavailable. The backup password was not changed.')
+  this.db.prepare('INSERT OR REPLACE INTO backup_access VALUES(1,?,?)').run(lock.salt,this.vault.encryptString(lock.key.toString('base64')))
+ }
+ private lock():Lock|undefined{
+  const row=this.db.prepare('SELECT salt,sealed FROM backup_access WHERE id=1').get()
+  if(!row)return
+  try{
+   const key=Buffer.from(this.vault!.decryptString(Buffer.from(row.sealed as Uint8Array)),'base64')
+   if(key.length!==32)throw Error()
+   return {key,salt:Buffer.from(row.salt as Uint8Array)}
+  }catch{throw new Notice('Backups are paused because this Windows account cannot unlock the backup password. Open Backups and set the backup password again.')}
+ }
+ // Copies that still open with a sign-in password. A file's first bytes never change except when it is protected again.
+ private weak(files=this.list()){
+  return files.filter(file=>{
+   let old=this.headers.get(file)
+   if(old===undefined){
+    try{
+     const head=Buffer.alloc(4),fd=openSync(join(this.folder,file),'r')
+     try{readSync(fd,head,0,4,0)}finally{closeSync(fd)}
+     old=!isLocked(head)
+    }catch{return false}
+    this.headers.set(file,old)
+   }
+   return old
+  })
+ }
+ lockStatus(files:string[]):{state:'none'|'ready'|'broken',weak:string[]}{
+  let state:'none'|'ready'|'broken'='none'
+  try{const lock=this.lock();if(lock){lock.key.fill(0);state='ready'}}catch{state='broken'}
+  return {state,weak:this.weak(files)}
+ }
+ // Save the new password and prove it with a verified copy before touching any existing file.
+ changeLock(password:string,relock:boolean){
+  if(!this.key)throw new Notice('Sign in first.')
+  let old:Lock|undefined
+  try{old=this.lock()}catch{/* Setting the password again is the way out of a lost Windows key. */}
+  const next=newLock(password)
+  try{
+   this.db.exec('BEGIN IMMEDIATE')
+   try{this.storeLock(next);this.save('manual');this.db.exec('COMMIT')}
+   catch(error){try{this.db.exec('ROLLBACK')}catch{}throw error}
+   let done=0,left=0
+   if(relock)for(const file of this.list()){
+    const result=this.protect(file,next,old)
+    if(result==='done')done++
+    else if(result==='left')left++
+   }
+   return {done,left}
+  }finally{next.key.fill(0);old?.key.fill(0)}
+ }
+ // Lock one copy again with the new key. The original stays until its replacement has been read back.
+ private protect(file:string,next:Lock,old?:Lock){
+  const path=join(this.folder,file),part=path+'.partial'
+  try{
+   if(statSync(path).size>maxFile)return 'left'
+   const bytes=readFileSync(path),modern=isLocked(bytes)
+   if(modern&&saltOf(bytes).equals(next.salt))return 'same'
+   const key=modern?old&&saltOf(bytes).equals(old.salt)?old.key:undefined:this.key
+   if(!key)return 'left'
+   const plain=decrypt(bytes,key)
+   writeFileSync(part,encrypt(plain,identityOf(bytes),next.key,next.salt),{flush:true})
+   if(!decrypt(readFileSync(part),next.key).equals(plain))throw Error()
+   renameSync(part,path)
+   this.headers.delete(file)
+   return 'done'
+  }catch{
+   rmSync(part,{force:true})
+   return 'left'
+  }
+ }
  list(){
   try{return readdirSync(this.folder).filter(f=>pattern.test(f)).sort().reverse()}
   catch{return []}
@@ -290,29 +360,35 @@ export class Recovery{
  }
  save(kind:'manual'|'hourly'|'safety'){
   if(!this.key)throw new Notice('Sign in first.')
+  let lock:Lock|undefined
   try{
+   lock=this.lock()
    integrity(this.db)
-   const s=this.snapshot()
+   const s=this.snapshot(),key=lock?.key??this.key
    mkdirSync(this.folder,{recursive:true})
    const file=join(this.folder,Date.now()+'-'+kind+'-'+randomUUID()+'.shopdesk')
-   const bytes=seal(s,this.key)
+   const bytes=seal(s,key,lock?.salt)
    if(bytes.length>maxFile)throw new Notice('Backup failed. Records exceed the snapshot size limit. Close ShopDesk and copy its data folder to another drive.')
    writeFileSync(file+'.partial',bytes,{flag:'wx',flush:true})
-   open(readFileSync(file+'.partial'),this.key)
+   open(readFileSync(file+'.partial'),key)
    renameSync(file+'.partial',file)
    this.log(kind,this.skipped?'Verified · '+this.skipped+' unreadable drafts skipped':'Verified')
    if(kind==='hourly')this.prune()
   }catch(error){this.log(kind,'Failed');if(error instanceof Notice)throw error;throw new Notice('Backup failed. Check available disk space and folder permissions.',{cause:error})}
+  finally{lock?.key.fill(0)}
  }
  preview(file:string,password:string,fresh:boolean,external=false){
   this.cancel()
+  let modern=false
   try{
    if(!external&&!pattern.test(file))throw Error()
    const path=external?file:join(this.folder,file)
    if(!path.endsWith('.shopdesk')||lstatSync(path).isSymbolicLink()||statSync(path).size>maxFile)throw Error()
    const b=readFileSync(path)
-   const id=z.string().uuid().parse(b.subarray(0,36).toString())
-   const k=derive(password,id)
+   modern=isLocked(b)
+   const id=z.string().uuid().parse(identityOf(b))
+   const salt=modern?Buffer.from(saltOf(b)):undefined
+   const k=salt?backupKey(password,salt):derive(password,id)
    try{
     const s=open(b,k)
     if(!fresh&&s.identity!==this.identity())throw new Notice('This backup belongs to another workspace.')
@@ -325,12 +401,13 @@ export class Recovery{
     if(!fresh&&!s.cash&&this.db.prepare('SELECT 1 FROM cash_entries').get())throw new Notice('This backup lacks cash records.')
     if(!fresh&&!s.settlements&&this.db.prepare('SELECT 1 FROM sale_events').get())throw new Notice('This backup lacks returns and payments.')
     this.pending=s
+    if(salt&&fresh)this.pendingLock={key:Buffer.from(k),salt}
     return {drafts:s.drafts?.length,held:s.drafts?.filter(x=>JSON.parse(x.data).held).length,shop:s.shop,created:s.created,years:s.years.length,files:s.staging.length,products:s.inventory?.products.length||0,movements:s.inventory?.moves.length||0,contacts:s.book?.people.length||0,openings:s.book?.entries.length||0,purchases:s.purchases?.docs.length||0,sales:s.sales?.length||0,masters:(s.masters?.records.length||0)+(s.masters?.details.length||0),tax:s.tax?.length||0,cash:s.cash?.length||0,settlements:s.settlements?.length||0}
    }finally{k.fill(0)}
-  }catch(e){this.log('Verify','Rejected');throw e instanceof Notice?e:new Notice('Cannot verify backup. Check the password, file and version.')}
+  }catch(e){this.log('Verify','Rejected');throw e instanceof Notice?e:new Notice(modern?'Cannot verify backup. This copy needs its backup password, not the sign-in password. Check the password, file and version.':'Cannot verify backup. This copy needs the sign-in password from its date. Check the password, file and version.')}
  }
  restore(fresh:boolean,newDigest?:string,newPassword?:string){
-  const s=this.pending
+  const s=this.pending,adopt=this.pendingLock&&{key:Buffer.from(this.pendingLock.key),salt:this.pendingLock.salt}
   if(!s||(!fresh&&s.identity!==this.identity()))throw new Notice('Verify the backup again before restoring.')
   this.cancel()
   if(!fresh&&!s.inventory&&this.db.prepare('SELECT 1 FROM products').get())throw new Notice('This snapshot lacks inventory.')
@@ -350,6 +427,8 @@ export class Recovery{
     db.prepare('INSERT INTO workspace VALUES(1,?,?,?)').run(s.shop,s.owner,newDigest)
     const event=db.prepare('INSERT INTO audit(time,actor,action) VALUES(?,?,?)')
     for(const e of s.events)event.run(e.time,e.actor,e.action)
+    // A recovered workspace keeps using the backup password that was just proven.
+    if(adopt&&this.vault?.isEncryptionAvailable())this.storeLock(adopt)
    }else db.prepare('UPDATE workspace SET shop=? WHERE id=1').run(s.shop)
    db.exec('DELETE FROM year_carry; DELETE FROM entry_drafts; DELETE FROM customer_secrets; DELETE FROM master_details; DELETE FROM master_records; DELETE FROM tax_reviews; DELETE FROM cash_entries; DELETE FROM event_moves; DELETE FROM sale_events; DELETE FROM sale_moves; DELETE FROM sales; DELETE FROM purchase_lines; DELETE FROM purchase_docs; DELETE FROM openings; DELETE FROM parties; DELETE FROM moves; DELETE FROM lots; DELETE FROM products; UPDATE profile SET active=NULL; DELETE FROM years')
    for(const row of s.drafts||[]){
@@ -392,6 +471,6 @@ export class Recovery{
    try{db.exec('ROLLBACK')}catch{}
    this.log('Restore','Failed')
    throw new Notice('Restore failed. The previous data was retained.',{cause:error})
-  }
+  }finally{adopt?.key.fill(0)}
  }
 }

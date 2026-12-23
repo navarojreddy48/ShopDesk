@@ -6,7 +6,7 @@
 
 ### After reopening ShopDesk
 
-1. Open Backups and choose Back up now. Verify the new file with the owner password used when it was made. Check the count of drafts and held bills before any restore. Copy the verified file to a separate drive.
+1. Open Backups and set a backup password if it says Not set. Choose Suggest one or enter at least 12 characters, write it down and keep it away from this PC. Leave Also protect the copies already in this backup folder ticked. Then choose Back up now and verify the new file with the backup password. Copies made before you set one need the sign-in password from their date. Check the count of drafts and held bills before any restore. Copy the verified file to a separate drive.
 2. In Backups choose Check database. ShopDesk checks SQLite integrity, reconstructs the posted records in memory and compares sales headers, event headers and movement links. No real bills are posted by this check. It cannot validate vendor invoices, prove the accuracy of manually entered prices or verify tax compliance.
 3. Open Customers or Suppliers, select the financial year and choose View. Check the prior closing against the actual ledger. Positive values are receivables and negative values are payables. Use prior closing replaces the current opening through a recorded revision. It does not add the same debt twice.
 4. Review any opening difference after changing a prior-year bill. For accounts imported under separate IDs, the comparison requires a unique match on account type, name and GSTIN or ten-digit phone. Confirm the identity and reconcile archive-only dues manually. Previous sales turnover is never added as unpaid debt.
@@ -24,13 +24,13 @@
 
 ### Recovery
 
-New encrypted backups include held bills and unfinished entry drafts. Restore replaces current drafts with the backup contents. Older backups have no drafts. A safety backup precedes replacement in an existing workspace. For a different PC, open the verified file in a fresh workspace and use the original backup password to preview. Local draft encryption must be available. A new owner password may be set for that fresh workspace.
+New encrypted backups include held bills and unfinished entry drafts. Restore replaces current drafts with the backup contents. Older backups have no drafts. A safety backup precedes replacement in an existing workspace. For a different PC, open the verified file in a fresh workspace and use its backup password to preview (the sign-in password for copies made before one was set). Local draft encryption must be available. A new owner password may be set for that fresh workspace.
 
 A successful test restore does not establish that the live workspace or external drive is healthy. Keep a separate verified copy and test the recovery process on an isolated installation.
 
 ## ShopDesk Phase 2 · Sales and purchase entry
 
-Reopen ShopDesk using Open ShopDesk.cmd to load the updated build.
+Install ShopDesk with its setup file, or reopen it using Open ShopDesk.cmd after a new build in the project folder. Use one or the other. Both open the same records.
 
 Dates show as DD-MM-YYYY on screen and in Excel exports. Search boxes accept 24-12-2026, 24/12/2026 or 2026-12-24. Confirmation messages appear at the top right for a few seconds.
 
