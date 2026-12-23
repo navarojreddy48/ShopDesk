@@ -1,5 +1,6 @@
 import type {View} from './types'
 import {printedBatch} from './stockFlow'
+import {followUps,saleIndex} from './settlement'
 
 const day=(date:string)=>Math.floor(Date.parse(date)/86400000)
 export function stockReview(v:View,today:string,quiet=90,cover=30){
@@ -33,8 +34,9 @@ export function stockReview(v:View,today:string,quiet=90,cover=30){
  const invoices=new Map(v.sales?.map(x=>[x.number,x]))
  for(const bill of invoices.values())if(!cancelled.has(bill.number)&&bill.draft.period===year)
   for(const l of bill.draft.lines)activity(lots.get(l.lot)?.product,bill.draft.date,Math.round(+l.quantity*1000))
- for(const e of v.settlements||[])if(e.input.kind==='Return'&&!cancelled.has(e.input.invoice)){
-  const bill=invoices.get(e.input.invoice)
+ const sold=saleIndex(v)
+ for(const e of followUps(v))if(e.input.kind==='Return'&&!cancelled.has(e.input.invoice)){
+  const bill=sold.get(e.input.invoice)
   if(bill)for(const part of e.parts)activity(lots.get(bill.draft.lines[part.index].lot)?.product,e.input.date,-part.units)
  }
  const docs=new Map(v.purchases?.docs.map(d=>[d.id,d]))

@@ -2,6 +2,7 @@ import {priorClosing} from './closing'
 import {DatabaseSync} from 'node:sqlite'
 import {z} from 'zod'
 import {Notice} from './inventory'
+import {inYear} from './yearFilter'
 
 const id=z.number().int().positive()
 const minor=z.number().int().nonnegative().max(999999999999)
@@ -83,7 +84,7 @@ export function writeBook(db:DatabaseSync,cmd:'party'|'opening',input:unknown){
    throw new Notice('Previous closing changed. Review the balance again.')
  }
  if(db.prepare('SELECT active FROM profile').get()?.active!==a.period)throw new Notice('Select the correct financial year before recording a balance.')
- const p=db.prepare("SELECT code FROM parties p LEFT JOIN master_details m ON m.id=p.id AND m.kind='party' WHERE p.id=? AND COALESCE(json_extract(m.snapshot,'$.period'),?)=?").get(a.party,a.period,a.period)
+ const p=db.prepare("SELECT code FROM parties p LEFT JOIN master_details m ON m.id=p.id AND m.kind='party' WHERE p.id=? AND "+inYear).get(a.party,a.period,a.period,a.period,a.period)
  if(!p)throw new Notice('Account unavailable.')
  const prev=db.prepare('SELECT * FROM openings WHERE party=? AND period=? ORDER BY revision DESC LIMIT 1').get(a.party,a.period)
  if(a.revision!==Number(prev?.revision||0)+1)throw new Notice('The opening balance has changed. Review it and try again.')

@@ -1,3 +1,4 @@
+import {dateText} from './dates'
 import {printedBatch} from './stockFlow'
 import type {View} from './types'
 import {account} from './settlement'
@@ -6,7 +7,7 @@ export const shortcuts:Record<string,string>={
  'Fertilizer Sale Wholesale':'FW','Seed Sale Wholesale':'SW','Pesticide Sale Wholesale':'PW'
 }
 export const buying=['Fertilizer Purchase','Seed Purchase','Pesticide Purchase']
-export type Filter={query:string,from:string,to:string,method:string,status:string}
+export type Filter={query:string,from:string,to:string,method:string,status:string,page?:number}
 export const emptyFilter:Filter={query:'',from:'',to:'',method:'',status:''}
 export function transactions(v:View,purchase:boolean){
  const payments=new Map(v.cash!.filter(c=>c.kind==='Supplier method').map(c=>[c.payment,c.account]))
@@ -30,7 +31,7 @@ export function transactions(v:View,purchase:boolean){
   const details=lines.map(l=>{
    const lot=lots.get(l.lot!),item=products.get(lot?.product!)
    const source=docs.get(sources.get(l.source!)!)
-   return {item:item?item.sku+' / '+item.name+(printedBatch(lot!.number)?' / '+printedBatch(lot!.number):''):'Payment',qty:item?l.quantity/1000+' '+item.unit:'—',source:source?source.kind+' '+source.ref:'—',amount:BigInt(l.amount)}
+   return {item:item?item.sku+' / '+item.name+(printedBatch(lot!.number)?' / '+printedBatch(lot!.number):''):'Payment',qty:item?l.quantity/1000+' '+item.unit:'—',source:source?source.kind+' '+source.ref:v.sourceRefs?.[l.source!]||'—',amount:BigInt(l.amount)}
   })
   return {id:String(d.id),ref:d.ref,party:p.name+' / '+p.code,date:d.date,status:d.kind,methods:d.adjustments?.payment?Object.entries(d.adjustments.payment).filter(([,v])=>v>0).map(([k])=>k==='upi'?'UPI':k[0].toUpperCase()+k.slice(1)):d.kind==='Payment'?[payments.get(d.id)||'Unassigned']:[],amount:details.reduce((n,l)=>n+l.amount,0n),net:null,note:d.note,details}
  }):v.sales!.map(s=>{
@@ -50,5 +51,5 @@ export function transactions(v:View,purchase:boolean){
 export function matching(rows:ReturnType<typeof transactions>,f:Filter){
  const q=f.query.toLowerCase().trim().replace(/^sv\//,'')
  return rows.filter(r=>(!f.from||r.date>=f.from)&&(!f.to||r.date<=f.to)&&(!f.status||r.status===f.status)&&(!f.method||r.methods.includes(f.method))&&
- [r.ref,'previous' in r?String(r.previous||''):'',r.party,r.date,r.note,...r.details.flatMap(x=>[x.item,x.source])].some(x=>x.toLowerCase().includes(q)))
+ [r.ref,'previous' in r?String(r.previous||''):'',r.party,dateText(r.date),r.note,...r.details.flatMap(x=>[x.item,x.source])].some(x=>x.toLowerCase().includes(q)))
 }

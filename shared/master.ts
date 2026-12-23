@@ -1,5 +1,6 @@
 export const directories=['Place','Broker','Technical'] as const
 export type DirectoryKind=typeof directories[number]
+export const available=(d:{period?:number,through?:number},year:number|null)=>!d.period||year!==null&&d.period<=year&&year<=(d.through??d.period)
 export const accountFields={
  father:'Father’s name',aadhaarTail:'Aadhaar last 4 digits',city:'City',pin:'PIN code',local:'Local / outstation',group:'Account group code',mfms:'MFMS ID',owner:'Owner / MD',contact:'Contact person',registration:'GST registration type',residence:'Residence phone',aglW:'AGL wholesale',aglR:'AGL retail',bank:'Bank name',branch:'Branch',bankTail:'Bank account last 4 digits',ifsc:'IFSC',grace:'Grace days'
 }

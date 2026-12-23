@@ -1,8 +1,11 @@
 import {rememberBuy} from './master'
+import {inYear} from './yearFilter'
 import {priceBill,purchaseAmount} from '../shared/billCharges'
 import {noBatch} from '../shared/stockFlow'
 import {DatabaseSync} from 'node:sqlite'
 import {createHash,randomUUID} from 'node:crypto'
+import type {PriorSource} from '../shared/types'
+import {yearName} from '../shared/yearOpening'
 import {z} from 'zod'
 import {Notice,writeStock} from './inventory'
 const id=z.number().int().positive()
@@ -35,6 +38,18 @@ export function purchases(db:DatabaseSync,all=false):Purchases{
  return {docs:db.prepare('SELECT * FROM purchase_docs'+filter+' ORDER BY id').all().map(d=>extras.has(d.id)?{...d,adjustments:extras.get(d.id)}:d),
  lines:db.prepare('SELECT * FROM purchase_lines WHERE document IN (SELECT id FROM purchase_docs'+filter+') ORDER BY id').all()} as unknown as Purchases
 }
+// Quantities of this year's lines that were billed or returned next year.
+export function sourceUse(db:DatabaseSync,year:number):Record<number,number>{
+ return Object.fromEntries(db.prepare('SELECT l.source,sum(l.quantity) AS used FROM purchase_lines l JOIN purchase_docs d ON d.id=l.document JOIN purchase_lines s ON s.id=l.source JOIN purchase_docs o ON o.id=s.document WHERE d.period=? AND o.period=? GROUP BY l.source').all(year+1,year).map(r=>[Number(r.source),Number(r.used)]))
+}
+export function sourceRefs(db:DatabaseSync,year:number):Record<number,string>{
+ return Object.fromEntries(db.prepare('SELECT DISTINCT l.source,o.kind,o.ref,o.period FROM purchase_lines l JOIN purchase_docs d ON d.id=l.document JOIN purchase_lines s ON s.id=l.source JOIN purchase_docs o ON o.id=s.document WHERE d.period=? AND o.period<>d.period').all(year).map(r=>[Number(r.source),r.kind+' '+r.ref+' (FY '+yearName(Number(r.period))+')']))
+}
+// Last year's receipts and bills with quantity left after that year's own entries.
+export function openSources(db:DatabaseSync,year:number){
+ return db.prepare(`SELECT l.id,l.document,d.party,d.kind,d.ref,d.date,l.lot,l.quantity,l.quantity-COALESCE((SELECT sum(c.quantity) FROM purchase_lines c JOIN purchase_docs x ON x.id=c.document WHERE c.source=l.id AND x.period=d.period),0) AS left
+  FROM purchase_lines l JOIN purchase_docs d ON d.id=l.document WHERE d.period=? AND d.kind IN ('Receipt','Bill') ORDER BY l.id`).all(year).filter(r=>Number(r.left)>0) as unknown as PriorSource[]
+}
 const fields=doc.omit({id:true,fingerprint:true}).extend({lines:z.array(z.strictObject({unbatched:id.optional(),lot:id.nullable(),source:id.nullable(),quantity:z.string().regex(/^\d{1,9}(\.\d{1,3})?$/),amount:z.string().regex(/^\d{1,10}(\.\d{1,2})?$/)})).min(1).max(100)})
 function scale(s:string,digits:number){
  const [a,b='']=s.split('.')
@@ -64,7 +79,7 @@ function validateLine(db:DatabaseSync,d:Omit<z.infer<typeof doc>,'id'>,l:Pick<z.
  COALESCE((SELECT sum(quantity) FROM purchase_lines WHERE source=l.id),0) used,
  COALESCE((SELECT sum(amount) FROM purchase_lines WHERE source=l.id),0) credited
  FROM purchase_lines l JOIN purchase_docs d ON d.id=l.document WHERE l.id=?`).get(l.source)
- if(!src||src.lot!==l.lot||src.party!==d.party||src.period!==d.period||
+ if(!src||src.lot!==l.lot||src.party!==d.party||(src.period!==d.period&&src.period!==d.period-1)||
  !(src.kind==='Receipt'||(src.kind==='Bill'&&d.kind==='Return')))throw new Notice('Select a matching supplier, batch and source document.')
  if(d.date<String(src.date))throw new Notice('The date precedes the source document.')
  if(l.quantity>Number(src.quantity)-Number(src.used))throw new Notice('Quantity exceeds the remaining source quantity.')
@@ -134,7 +149,7 @@ export function postPurchase(db:DatabaseSync,input:unknown){
   const {unbatched,...row}=inputLine
   if(unbatched){
    if((d.kind!=='Receipt'&&!directBill)||row.lot!==null||row.source!==null)throw new Notice('Choose a direct purchase or receipt for unnumbered stock.')
-   const item=db.prepare("SELECT p.id FROM products p LEFT JOIN master_details m ON m.kind='product' AND m.id=p.id WHERE p.id=? AND COALESCE(json_extract(m.snapshot,'$.period'),?)=?").get(unbatched,d.period,d.period)
+   const item=db.prepare("SELECT p.id FROM products p LEFT JOIN master_details m ON m.kind='product' AND m.id=p.id WHERE p.id=? AND "+inYear).get(unbatched,d.period,d.period,d.period,d.period)
    if(!item)throw new Notice('Choose a product in the active financial year.')
    const find=db.prepare('SELECT id FROM lots WHERE product=? AND number=?')
    if(!find.get(unbatched,noBatch))writeStock(db,'lot',{product:unbatched,number:noBatch,made:'',expiry:''})
@@ -145,6 +160,8 @@ export function postPurchase(db:DatabaseSync,input:unknown){
   if(key)seen.add(key)
   const l={...row,quantity:scale(row.quantity,3),amount:scale(row.amount,2)}
   validateLine(db,data,l)
+  if(l.source&&!db.prepare('SELECT 1 FROM purchase_lines l JOIN purchase_docs s ON s.id=l.document WHERE l.id=? AND (s.period=? OR EXISTS(SELECT 1 FROM year_carry WHERE period=?))').get(l.source,d.period,d.period))
+   throw new Notice('Complete the year opening before using last year’s receipts or bills.')
   let movement=null
   if(d.kind==='Receipt'||d.kind==='Return'||d.kind==='Bill'&&!l.source){
    const request=randomUUID()

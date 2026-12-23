@@ -1,3 +1,4 @@
+import {showDate} from '../shared/dates'
 import {useState} from 'react'
 import type {View} from '../shared/types'
 import {ageing} from '../shared/ageing'
@@ -23,19 +24,18 @@ export function Ageing({v,open}:{v:View,open:(id:number)=>void}){
   {interest&&<><label>Annual rate %<input type="number" name="annualRate" min="0" step=".01" value={rate} onChange={e=>change(e.target.value)}/></label>
    <label>Grace period (days)<input type="number" min="0" value={grace} onChange={e=>delay(e.target.value)}/></label></>}
  </div>
- <h3>As of {date} · Receivable {money(due)} · Payable {money(pay)}</h3>
- <p>Age starts on the bill date or the first day of the financial year for opening balances. Unassigned payments reduce the oldest dues first. Archive-only bills are excluded.</p>
+ <h3>As of {showDate(date)} · Receivable {money(due)} · Payable {money(pay)}</h3>
+ <p>Age starts on the bill date. Balances carried by Year opening keep their bill dates. Typed openings start on the first day of the financial year. Unassigned payments reduce the oldest dues first. Archive-only bills are excluded.</p>
  {interest&&<p>{valid?'Estimated simple interest on remaining receivables at '+rate+'% per year after '+grace+' days, using 365 days. No ledger changes.':'Enter a positive annual rate and whole grace days.'}</p>}
- <div className="stocktable"><table><thead><tr><th>Account</th><th>Balance</th><th>0–30 days</th><th>31–60</th><th>61–90</th><th>91+</th><th>Total</th>{interest&&<th>Interest</th>}<th className="outputTools">View</th></tr></thead>
+ {rows.length?<div className="stocktable"><table className={'n3 n4 n5 n6 n7'+(interest?' n8':'')}><thead><tr><th>Account</th><th>Balance</th><th>0–30 days</th><th>31–60</th><th>61–90</th><th>91+</th><th>Total</th>{interest&&<th>Interest</th>}<th className="outputTools">View</th></tr></thead>
  <tbody>{rows.map(x=><tr key={x.p.id}><td>{x.p.name} · {x.p.code}</td><td>{x.net>0n?'Receivable':'Payable'}</td>{x.buckets.map((n,i)=><td key={i}>{money(n)}</td>)}<td><b>{money(x.net>0n?x.net:-x.net)}</b></td>
- {interest&&<td>{valid&&x.net>0n?money(x.interest):'—'}</td>}<td className="outputTools"><button onClick={()=>open(x.p.id)}>Ledger</button></td></tr>)}</tbody></table></div>
- {!rows.length&&<p>No outstanding balances match these filters.</p>}</>
+ {interest&&<td>{valid&&x.net>0n?money(x.interest):'—'}</td>}<td className="outputTools"><button className="secondary" onClick={()=>open(x.p.id)}>Ledger</button></td></tr>)}</tbody></table></div>:<p>No outstanding balances match these filters.</p>}</>
 }
 export function ShareLedger({v,id,net,reminderDate}:{v:View,id:number,net:bigint,reminderDate?:string}){
  const person=v.book!.people.find(p=>p.id===id)!
  const raw=person.phone.replace(/[^0-9]/g,'')
  const [phone,setPhone]=useState(raw.length===10?'91'+raw:raw)
- const [text,edit]=useState('Hello '+person.name+', '+(net>0n?'your outstanding balance with '+v.shop+(reminderDate?' as of '+reminderDate:'')+' is '+money(net)+'. Please arrange payment or let us know if already paid.':'here is your account statement from '+v.shop+'.'))
+ const [text,edit]=useState('Hello '+person.name+', '+(net>0n?'your outstanding balance with '+v.shop+(reminderDate?' as of '+showDate(reminderDate):'')+' is '+money(net)+'. Please arrange payment or let us know if already paid.':'here is your account statement from '+v.shop+'.'))
  const [status,note]=useState(''),[busy,wait]=useState(false)
  async function prepare(pdf:boolean){
   wait(true);note('')
@@ -54,6 +54,6 @@ export function ShareLedger({v,id,net,reminderDate}:{v:View,id:number,net:bigint
  <label>Phone with country code<input name="reminderPhone" inputMode="tel" value={phone} onChange={e=>setPhone(e.target.value.replace(/[^0-9]/g,''))}/></label>
  <label>Message<textarea rows={3} maxLength={1000} value={text} onChange={e=>edit(e.target.value)}/></label>
  <p>Check the recipient and message. WhatsApp opens a draft for manual sending. {!reminderDate&&'Attach any saved PDF yourself.'}</p>
- <div className="actions"><button disabled={disabled} onClick={()=>prepare(false)}>Open WhatsApp draft</button>{!reminderDate&&<button disabled={disabled} onClick={()=>prepare(true)}>Save PDF and open WhatsApp</button>}</div>
+ <div className="actions"><button disabled={disabled} onClick={()=>prepare(false)}>Open WhatsApp draft</button>{!reminderDate&&<button className="secondary" disabled={disabled} onClick={()=>prepare(true)}>Save PDF and open WhatsApp</button>}</div>
  <p role="status">{status}</p></details>
 }

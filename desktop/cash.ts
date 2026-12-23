@@ -12,7 +12,7 @@ const voucher=z.strictObject({
  kind:z.enum(['Opening','Expense','Deposit','Withdrawal','Other receipt','Other payment','Count','Supplier method','Bank review']),
  account:z.enum(['Cash','Bank']),amount:z.number().int().min(-999999999999).max(999999999999),
  note:z.string().trim().min(1).max(160),payment:z.number().int().positive().nullable()
-}).refine(a=>a.amount>=0||a.kind==='Bank review')
+}).refine(a=>a.amount>=0||a.kind==='Bank review'||a.kind==='Opening'&&a.account==='Bank')
 export const cashSchema=z.array(voucher)
 export type Voucher=z.infer<typeof voucher>
 export function migrateCash(db:DatabaseSync){

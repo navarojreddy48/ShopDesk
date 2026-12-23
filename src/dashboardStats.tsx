@@ -69,7 +69,7 @@ export function DashboardStats({v,day,active,months,payable,go,due,monthly,annua
  <select aria-label="Stock level" value={filter} onChange={e=>choose(e.target.value)}>{['All','Zero stock','Negative','Positive'].map(x=><option key={x}>{x}</option>)}</select></div>
  {!filtered.length&&<p>No matching products.</p>}{filtered.map(p=><div key={p.id}><b>{p.name}</b> · {p.sku}<br/>{(items.get(p.id)||0)/1000} {p.unit} on hand · Minimum {p.minimum/1000}</div>)}
  <button className="secondary" onClick={()=>go('Inventory')}>Open inventory</button></details>
- <details name="queue"><summary><CalendarClock size={17}/>Expired or due in 30 days · {expiry.length}</summary>{!expiry.length&&<p>No stocked batches due.</p>}{expiry.map(b=><div key={b.id}><b>{names.get(b.product)}</b> {printedBatch(b.number)}<br/>{b.expiry<day?'Expired':'Expires'} {b.expiry.split('-').reverse().join('/')}</div>)}<button className="secondary" onClick={()=>go('Inventory')}>Review 90-day alerts in Inventory</button></details>
+ <details name="queue"><summary><CalendarClock size={17}/>Expired or due in 30 days · {expiry.length}</summary>{!expiry.length&&<p>No stocked batches due.</p>}{expiry.map(b=><div key={b.id}><b>{names.get(b.product)}</b> {printedBatch(b.number)}<br/>{b.expiry<day?'Expired':'Expires'} {b.expiry.split('-').reverse().join('-')}</div>)}<button className="secondary" onClick={()=>go('Inventory')}>Review 90-day alerts in Inventory</button></details>
  <button className="secondary" onClick={()=>go('Cash book')}>Accounts and collections <ArrowUpRight size={16}/></button>
  </div>
  <small>Collections include checkout payments and previous dues. Balances exclude archive-only bills.</small>

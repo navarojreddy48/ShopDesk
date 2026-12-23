@@ -5,6 +5,7 @@ import {postCash,cashEntries} from './cash'
 import {printedBatch,noBatch} from '../shared/stockFlow'
 import {phoneKey,validId} from '../shared/customer'
 import {saveDetail} from './master'
+import {inYear} from './yearFilter'
 import {writeBook} from './parties'
 import type {Recovery} from './recovery'
 import {DatabaseSync} from 'node:sqlite'
@@ -12,6 +13,7 @@ import {randomUUID} from 'node:crypto'
 import {z} from 'zod'
 import {supplyIssue,calculate,seriesFor,type Invoice,type Draft} from '../shared/sales'
 import {Notice,writeStock} from './inventory'
+import {lateReturns} from './settlement'
 import {isDeepStrictEqual} from 'node:util'
 const id=z.number().int().positive()
 const decimal=z.string().max(14)
@@ -28,8 +30,9 @@ export function migrateSales(db:DatabaseSync){
  CREATE INDEX sales_party ON sales(period,party);
  PRAGMA user_version=7; COMMIT;`)}catch(e){db.exec('ROLLBACK');throw e}
 }
-export function sales(db:DatabaseSync,all=false):Invoice[]{
- return db.prepare('SELECT snapshot FROM sales '+(all?'':'WHERE period=(SELECT active FROM profile)')+' ORDER BY rowid DESC').all().map(r=>JSON.parse(String(r.snapshot)))
+export function sales(db:DatabaseSync,all=false,year?:number):Invoice[]{
+ const query=db.prepare('SELECT snapshot FROM sales '+(year?'WHERE period=?':all?'':'WHERE period=(SELECT active FROM profile)')+' ORDER BY rowid DESC')
+ return (year?query.all(year):query.all()).map(r=>JSON.parse(String(r.snapshot)))
 }
 const serial=(d:Draft,seq:number)=>d.series+'/'+d.period+'/'+String(seq).padStart(6,'0')
 function insert(db:DatabaseSync,s:Invoice){
@@ -54,7 +57,7 @@ const entry=draft.extend({
  customerIdNumber:z.string().refine(validId).optional(),
  missingVillage:z.string().trim().max(100).optional()
 })
-export function postSale(db:DatabaseSync,input:unknown,recovery:Recovery,view:View){
+export function postSale(db:DatabaseSync,input:unknown,recovery:Recovery,view:()=>View){
  const {collection,revision,invoiceHsn,newCustomer,customerIdNumber,missingVillage,...d}=entry.parse(input)
  for(const line of d.lines)if(line.lot<0){
   if(!d.allowShortage)throw new Notice('Enable sale before receipt first.')
@@ -89,7 +92,7 @@ export function postSale(db:DatabaseSync,input:unknown,recovery:Recovery,view:Vi
  const p=db.prepare('SELECT * FROM profile').get()!,w=db.prepare('SELECT shop FROM workspace').get()!
  if(p.active!==d.period||d.date<d.period+'-04-01'||d.date>(d.period+1)+'-03-31')throw new Notice('Check the invoice date and active financial year.')
  if(newCustomer){
-  const candidates=db.prepare("SELECT p.phone FROM parties p LEFT JOIN master_details m ON m.kind='party' AND m.id=p.id WHERE COALESCE(json_extract(m.snapshot,'$.period'),?)=?").all(d.period,d.period)
+  const candidates=db.prepare("SELECT p.phone FROM parties p LEFT JOIN master_details m ON m.kind='party' AND m.id=p.id WHERE "+inYear).all(d.period,d.period,d.period,d.period)
   if(newCustomer.phone&&candidates.some(row=>phoneKey(String(row.phone))===newCustomer.phone))throw new Notice('This phone is already registered. Select the matching account or update its type in Customers or Suppliers.')
   writeBook(db,'party',{...newCustomer,code,kind:'Customer',address:'',mandal:'',credit:'',gstin:''})
   d.party=Number(db.prepare('SELECT last_insert_rowid() id').get()!.id)
@@ -113,7 +116,7 @@ export function postSale(db:DatabaseSync,input:unknown,recovery:Recovery,view:Vi
  if(collection){
   if(!buyer||!d.party||previous||newCustomer)throw new Notice('Collect against an existing customer on a new sale.')
   const {amount,method,parts}=collection
-  const plan=collectionPlan(view,d.party,d.date,amount)
+  const plan=collectionPlan(view(),d.party,d.date,amount)
   if(amount>plan.limit||!isDeepStrictEqual(parts,plan.parts))throw new Notice('Previous balance changed. Review the collection again.')
   const note='Sales entry '+d.request+' / '+method
   for(const part of parts){
@@ -126,7 +129,9 @@ export function postSale(db:DatabaseSync,input:unknown,recovery:Recovery,view:Vi
   const owed=db.prepare('SELECT due FROM sales WHERE party=? AND period=?').all(buyer.id,d.period).reduce((a,r)=>a+BigInt(Number(r.due)),0n)
   const start=opening?BigInt(Number(opening.amount))*(opening.side==='Debit'?1n:-1n):0n
   const openingPaid=cashEntries(db).reduce((n,c)=>c.customer===d.party?n+BigInt(c.amount):n,0n)
-  if(owed+start-openingPaid+BigInt(result.due)>BigInt(Number(buyer.credit)))throw new Notice('Credit limit exceeded. Record more payment or review the customer limit.')
+  const credited=lateReturns(db,d.period),mine=new Set(credited.sales.filter(x=>x.sale.draft.party===d.party).map(x=>x.sale.number))
+  const lateCredit=credited.entries.reduce((n,e)=>mine.has(e.input.invoice)?n+BigInt(e.value)*(e.input.kind==='Refund'?-1n:1n):n,0n)
+  if(owed+start-openingPaid-lateCredit+BigInt(result.due)>BigInt(Number(buyer.credit)))throw new Notice('Credit limit exceeded. Record more payment or review the customer limit.')
  }
  {
   if(!p.gstin||!p.address||!/^\d{2} .+/.test(d.place))throw new Notice('Enter shop GSTIN and address in Business, and supply state as code and name.')

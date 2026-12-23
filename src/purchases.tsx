@@ -1,4 +1,5 @@
-import {suggestRate,purchaseMatch} from '../shared/entryChecks'
+import {showDate,dateText} from '../shared/dates'
+import {suggestRate,purchaseMatch,futureDate} from '../shared/entryChecks'
 import {PreviousRate,previousRates} from './previousRates'
 import {useEntryDraft} from './drafts'
 import {PreviousBalance} from './previousBalance'
@@ -10,7 +11,8 @@ import {LocalCopy} from './localCopy'
 import {ProductForm} from './inventory'
 import {useState,useEffect,useRef,useMemo} from 'react'
 import {Plus,Trash2} from 'lucide-react'
-import type {Command,View} from '../shared/types'
+import type {Command,PriorSource,View} from '../shared/types'
+import {yearName} from '../shared/yearOpening'
 import {supplierAccount,money} from '../shared/payables'
 type Props={saveError?:string,category?:string,v:View,busy:boolean,send:(cmd:Command,input?:unknown)=>Promise<boolean>}
 const labels={Bill:'Purchase bill',Receipt:'Goods receipt',Return:'Purchase return',Payment:'Supplier payment'}
@@ -70,7 +72,18 @@ function Register({selectSupplier,existing,done,saveError,supplierCard,category,
  const lotName=(id:number|null)=>lots.find(x=>x.id===id)?.text||'—'
  const used=new Map<number,number>()
  for(const l of lines)if(l.source&&l.document!==existing?.id)used.set(l.source,(used.get(l.source)||0)+l.quantity)
- const remaining=lines.map(l=>({...l,doc:docs.get(l.document)!,left:l.quantity-(used.get(l.id)||0)})).filter(l=>l.left>0)
+ for(const [id,n] of Object.entries(v.sourceUse||{}))used.set(+id,(used.get(+id)||0)+n)
+ // Last year's receipts and bills are loaded only when this entry needs a source document.
+ const [earlier,loadEarlier]=useState<PriorSource[]>([])
+ const crossing=linkedSource&&!!v.yearPlan?.revision&&!!window.priorEntries
+ useEffect(()=>{
+  let current=true
+  if(crossing)window.priorEntries!().then(x=>{if(current)loadEarlier(x?.sources||[])}).catch(()=>{if(current)warn('Last year’s receipts could not be loaded.')})
+  return ()=>{current=false}
+ },[crossing])
+ type Source={id:number,lot:number|null,quantity:number,left:number,doc:{kind:string,ref:string}}
+ const remaining=[...lines.map((l):Source=>({...l,doc:docs.get(l.document)!,left:l.quantity-(used.get(l.id)||0)})),
+  ...(crossing?earlier:[]).filter(l=>l.party===party).map((l):Source=>({...l,doc:{kind:l.kind,ref:l.ref+' (FY '+yearName(period-1)+')'},left:l.left-(used.get(l.id)||0)}))].filter(l=>l.left>0)
  const pending=remaining.filter(l=>l.doc.kind==='Receipt')
  const sources=remaining.filter(l=>l.doc.kind==='Receipt'||kind==='Return'&&l.doc.kind==='Bill')
  const eligible=new Set(lots.filter(l=>!/^\[(UNALLOCATED|CHECK)\]/.test(l.number)&&(!category||l.category===category)).map(l=>l.id))
@@ -207,10 +220,10 @@ function Register({selectSupplier,existing,done,saveError,supplierCard,category,
  const supplier=(id:number)=>v.book!.people.find(p=>p.id===id)!
  const candidates=canLookup&&query?[
   ...v.purchases!.docs.filter(d=>(d.kind==='Bill'||d.kind==='Receipt')&&d.period===period&&d.ref.toUpperCase()===query)
-   .map(d=>({key:d,label:labels[d.kind]+' · '+d.ref+' · '+supplier(d.party).name+' · '+supplier(d.party).code+' · '+d.date})),
+   .map(d=>({key:d,label:labels[d.kind]+' · '+d.ref+' · '+supplier(d.party).name+' · '+supplier(d.party).code+' · '+showDate(d.date)})),
   ...(v.originals||[]).filter(o=>['DR','PV'].includes(o.type)&&o.date>=min&&o.date<=max&&
    [o.ref,o.ref.split('/').slice(1).join('/'),o.ref.split('/').at(-1)!].some(x=>x.toUpperCase()===query))
-   .map(o=>({key:o.id,label:o.status+' · '+o.ref+' · '+o.party+' · '+o.date}))
+   .map(o=>({key:o.id,label:o.status+' · '+o.ref+' · '+o.party+' · '+showDate(o.date)}))
  ]:[]
  function lookup(){
   if(!candidates.length){warn('No saved bill or receipt found. Continue entering a new reference or check the financial year.');return}
@@ -227,7 +240,7 @@ function Register({selectSupplier,existing,done,saveError,supplierCard,category,
    return true
   },lastSupplier.current!==party,!existing&&kind==='Bill'?{busy,
    fresh:()=>{reset(kind);day(today>=min&&today<=max?today:'');warn('');chooseMatch(false);search('')},
-   label:s=>[supplier(s.party)?.name||'Supplier unavailable',s.ref,s.date,s.rows[0]?.query].filter(Boolean).join(' · ')
+   label:s=>[supplier(s.party)?.name||'Supplier unavailable',s.ref,showDate(s.date),s.rows[0]?.query].filter(Boolean).join(' · ')
   }:undefined)
  if(opened){
   const back=()=>{openEntry(undefined);chooseMatch(false);reference('');warn('')}
@@ -238,22 +251,22 @@ function Register({selectSupplier,existing,done,saveError,supplierCard,category,
   }
   const vendor=supplier(opened.party)
   const own=v.purchases!.lines.filter(l=>l.document===opened.id)
-  const linked=v.purchases!.lines.some(l=>own.some(x=>x.id===l.source))
+  const linked=v.purchases!.lines.some(l=>own.some(x=>x.id===l.source))||own.some(x=>v.sourceUse?.[x.id])
   const reviewed=v.tax?.some(t=>t.document===opened.id)
   const moved=own.some(l=>l.movement&&v.inventory!.moves.some(m=>m.lot===l.lot&&m.id>l.movement!))
   const reason=linked?'linked bills or returns':reviewed?'a GST review':moved?'later stock movements':''
   return <>{button}<h3>{labels[opened.kind]} · {opened.ref}</h3>
-   {reason?<article><p>This entry is read-only because it has {reason}.</p><b>{vendor.name} · {opened.date}</b>
+   {reason?<article><p>This entry is read-only because it has {reason}.</p><b>{vendor.name} · {showDate(opened.date)}</b>
    {own.map(l=><p key={l.id}>{lotName(l.lot)} × {l.quantity/1000} · {money(BigInt(l.amount))}</p>)}<p>{opened.note}</p></article>:
    <Register existing={opened} done={back} saveError={saveError} v={v} busy={busy} send={send} period={period} party={opened.party}
     supplierCard={balance=><article><div className="supplierHeading"><h3>Supplier Details</h3><PreviousBalance amount={balance} supplier/></div><strong>{vendor.name} · {vendor.code}</strong><p>{vendor.phone} {vendor.gstin}</p></article>}/>}</>
  }
  return <>
- {creating>=0&&<dialog className="batchEditor purchaseProductEditor" aria-label="New product" ref={productDialog} onCancel={e=>{if(busy)e.preventDefault();else createProduct(-1)}}>
+ {creating>=0&&<dialog className="batchEditor purchaseProductEditor" aria-label="New product" ref={productDialog} onCancel={e=>{if(busy)e.preventDefault();else{productDialog.current?.close();createProduct(-1)}}}>
  <ProductForm v={v} busy={busy} category={category} initialName={rows[creating].query.trim()} error={attempted?saveError:''}
- send={(cmd,data)=>{markAttempt(true);return send(cmd,data)}} close={()=>createProduct(-1)} onCreated={setSku}/>
+ send={(cmd,data)=>{markAttempt(true);return send(cmd,data)}} close={()=>{productDialog.current?.close();createProduct(-1)}} onCreated={setSku}/>
  </dialog>}
- {editing>=0&&<dialog className="batchEditor" aria-labelledby="batchHeading" ref={dialog} onCancel={e=>{if(busy)e.preventDefault();else editBatch(-1)}}>
+ {editing>=0&&<dialog className="batchEditor" aria-labelledby="batchHeading" ref={dialog} onCancel={e=>{if(busy)e.preventDefault();else{dialog.current?.close();editBatch(-1)}}}>
  <form onSubmit={async e=>{
   e.preventDefault()
   if(busy)return
@@ -276,7 +289,7 @@ function Register({selectSupplier,existing,done,saveError,supplierCard,category,
  <button disabled={busy}>Save and select batch</button></div>
  </form></dialog>}
  <div className="purchase entryWork buyWork"><section className="purchaseHeader"><h3>{existing?'Edit purchase':'Purchase Details'}</h3>
- <div className="actions">{(Object.keys(labels) as Kind[]).map(k=><button key={k} disabled={!!existing||busy||review} aria-pressed={kind===k} className={kind===k?'':'secondary'} onClick={()=>{if(k!==kind){chooseMatch(false);reset(k);warn('')}}}>{labels[k]}</button>)}</div>
+ <div className="actions tabs" role="group" aria-label="Purchase entry type">{(Object.keys(labels) as Kind[]).map(k=><button key={k} disabled={!!existing||busy||review} aria-pressed={kind===k} className={kind===k?'':'secondary'} onClick={()=>{if(k!==kind){chooseMatch(false);reset(k);warn('')}}}>{labels[k]}</button>)}</div>
  {kind==='Bill'?<div className="receiptChoice"><label className="checkline"><input type="checkbox" name="matchReceipt" checked={matchReceipt} disabled={!!existing||busy||review} onChange={e=>{
   if(rows.some(r=>r.product||r.query||r.amount||r.quantity)&&!window.confirm('Changing the receipt option clears the current items. Continue?'))return
   setMatchReceipt(e.target.checked);update([empty()]);close();warn('')
@@ -293,6 +306,7 @@ function Register({selectSupplier,existing,done,saveError,supplierCard,category,
   if(!valid)return warn('Use up to two decimal places for rupee amounts.')
   if(duplicate?.exact)return warn('Open the existing supplier bill or change the invoice number.')
   if(kind==='Bill'&&paymentError)return warn(paymentError)
+  if(ref.trim().length>60)return warn('Use a reference of up to 60 characters.')
   if(!ref.trim()||kind==='Return'&&!note.trim())return warn('Enter a reference and any required reason.')
   if(new Set(rows.map(r=>r.key)).size!==rows.length)return warn('Combine duplicate lines before posting.')
   if(linkedSource&&rows.some(r=>Number(r.quantity)>source(r)!.left/1000))return warn('Quantity exceeds the remaining amount.')
@@ -388,7 +402,7 @@ function Register({selectSupplier,existing,done,saveError,supplierCard,category,
  {receiving&&lots.some(b=>b.product===r.product&&b.balance<0&&b.id!==r.key)&&<small className="warn">Another batch has a shortage. After posting, use Inventory → Batch shortages to match it.</small>}</div>})}
  {kind!=='Payment'&&rows.length<(receiving?100:Math.min(100,options.length))&&<button type="button" data-add className="secondary" onClick={()=>{update([...rows,empty()]);requestAnimationFrame(()=>document.getElementsByName('purchaseProduct'+rows.length)[0]?.focus())}}><Plus size={16}/>Add line <span aria-hidden="true">Ctrl+Enter</span></button>}
  </fieldset></article>{review&&kind!=='Payment'&&<article><h3>Purchase Items</h3>
- <div className="stocktable"><table className="entryLines"><thead><tr><th>Product</th><th>Batch</th><th>GST %</th><th>Quantity</th><th>Effective rate</th><th>Amount</th></tr></thead>
+ <div className="stocktable"><table className="entryLines n4 n5 n6"><thead><tr><th>Product</th><th>Batch</th><th>GST %</th><th>Quantity</th><th>Effective rate</th><th>Amount</th></tr></thead>
  <tbody>{rows.map((r,i)=><tr key={i}><td>{products.find(p=>p.id===r.product)?.name}</td><td>{direct(r)?'':groups.get(r.product)?.find(o=>o.id===r.key)?.label}</td><td>{rates.get(r.product)||'Not set'}</td><td>{r.quantity||'—'}</td><td>{hasMoney(r)&&+r.quantity>0&&valid?'₹'+((priced?Number(priced.lines[i])/100:+r.amount)/+r.quantity).toFixed(3):'—'}</td><td>{hasMoney(r)&&valid?money(priced?.lines[i]??paise(r.amount)):'—'}</td></tr>)}
  {!rows.some(r=>r.key)&&<tr><td colSpan={6}>Select a product and batch to begin.</td></tr>}</tbody></table></div></article>}
  {kind==='Bill'&&<article className="adjustments settlementLine">
@@ -407,6 +421,7 @@ function Register({selectSupplier,existing,done,saveError,supplierCard,category,
  <span>Round-off {money(priced.rounding)}</span><span>Paid {money(paid)}</span>
  {paymentError?<strong role="alert">{paymentError}</strong>:<><strong>Unpaid {money(outstanding)}</strong><span>{after<0n?'Supplier credit':'Shop owes'} after posting {money(after<0n?-after:after)}</span></>}
  </div>}
+ {futureDate(date)&&<p className="billCaution" role="alert">The entry date {date.split('-').reverse().join('-')} is in the future. Check the date before confirming.</p>}
  {duplicate&&<p className="billCaution" role="alert">{duplicate.exact?'Supplier bill '+duplicate.ref+' already exists this year. Open it or change the reference.':'Possible duplicate of supplier bill '+duplicate.ref+'. Check the reference and items before confirming.'}</p>}
  {chargeError&&<p role="alert">{chargeError}</p>}
  {problem&&<p role="alert">{problem}</p>}
@@ -416,12 +431,12 @@ function Register({selectSupplier,existing,done,saveError,supplierCard,category,
  <article className="counts purchaseCounts"><section>Net opening<b>{money(initial)}</b></section><section>Unbilled DC lines<b>{pending.length}</b></section><section>{due<0n?'Supplier credit':'Shop owes'}<b>{money(due<0n?-due:due)}</b></section></article>
 
  <details className="buyHistory"><summary>Pending bills and supplier activity</summary><article className="stocktable"><h3>Pending purchase bills</h3>
- {!pending.length?<p>No unbilled quantities for this supplier.</p>:<table><thead><tr><th>DC</th><th>Batch</th><th>Received</th><th>Unbilled</th></tr></thead><tbody>{pending.map(l=><tr key={l.id}><td>{l.doc.ref}</td><td>{lotName(l.lot)}</td><td>{l.quantity/1000}</td><td>{l.left/1000}</td></tr>)}</tbody></table>}</article>
+ {!pending.length?<p>No unbilled quantities for this supplier.</p>:<table className="n3 n4"><thead><tr><th>DC</th><th>Batch</th><th>Received</th><th>Unbilled</th></tr></thead><tbody>{pending.map(l=><tr key={l.id}><td>{l.doc.ref}</td><td>{lotName(l.lot)}</td><td>{l.quantity/1000}</td><td>{l.left/1000}</td></tr>)}</tbody></table>}</article>
  <article className="stocktable"><h3>Supplier activity</h3><input aria-label="Search supplier activity" placeholder="Search type, reference or date" value={filter} onChange={e=>search(e.target.value)}/>
- {impact.slice().reverse().filter(d=>(d.kind+' '+d.ref+' '+d.date).toLowerCase().includes(filter.toLowerCase())).map(d=><details key={d.id}><summary>{d.date} · {d.kind} · {d.ref} · {money(d.value)}</summary>
+ {impact.slice().reverse().filter(d=>(d.kind+' '+d.ref+' '+dateText(d.date)).toLowerCase().includes(filter.toLowerCase())).map(d=><details key={d.id}><summary>{showDate(d.date)} · {d.kind} · {d.ref} · {money(d.value)}</summary>
  {d.adjustments?.payment&&<p>Paid {money(BigInt(d.adjustments.payment.cash+d.adjustments.payment.upi+d.adjustments.payment.card))} · Credit at purchase {money(BigInt(d.adjustments.payment.credit))}</p>}
  <p>{d.note}</p>{lines.filter(l=>l.document===d.id).map(l=>{
  const linked=lines.find(x=>x.id===l.source)
- return <p key={l.id}>{l.lot?lotName(l.lot)+' × '+l.quantity/1000:'Payment'} · {money(BigInt(l.amount))} {linked?' · From '+docs.get(linked.document)?.ref:''}</p>
+ return <p key={l.id}>{l.lot?lotName(l.lot)+' × '+l.quantity/1000:'Payment'} · {money(BigInt(l.amount))} {linked?' · From '+docs.get(linked.document)?.ref:v.sourceRefs?.[l.source!]?' · From '+v.sourceRefs[l.source!]:''}</p>
  })}</details>)}</article></details></>
 }

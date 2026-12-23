@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import type {Migration} from '../desktop/migration'
-import {Grid} from './reports'
+import {Grid} from './table'
 declare global{interface Window{previewLegacy:()=>Promise<{preview?:Migration,error?:string}>}}
 export function MigrationDesk({year}:{year:number}){
  const [data,set]=useState<Migration>(),[busy,wait]=useState(false),[error,warn]=useState('')
@@ -29,12 +29,12 @@ export function MigrationDesk({year}:{year:number}){
  <p>{data.lines} movement lines · {data.unmatched} missing batch links · {data.missingItems} missing product links · {data.invalid} invalid quantities · {data.ignored} excluded movement types or lines.</p>
  <p>{data.blankOpenings} blank batch openings counted as zero for comparison. OP movements are included only at batch level. Negative balances and differences require review.</p>
  <Grid heads={['Table','Active','Deleted','SHA-256']} rows={data.manifest.map(t=>[t.file,String(t.records-t.deleted),String(t.deleted),t.digest])}/></details></article>
- <article><div className="actions">{sections.map(s=><button key={s} aria-pressed={s===section} className={s===section?'':'secondary'} onClick={()=>reset(s)}>{s} ({rows.filter(x=>x.section===s).length})</button>)}</div>
+ <article><div className="actions tabs" role="group" aria-label="Record type">{sections.map(s=><button key={s} aria-pressed={s===section} className={s===section?'':'secondary'} onClick={()=>reset(s)}>{s} ({rows.filter(x=>x.section===s).length})</button>)}</div>
  <div className="fields"><label>Search preview<input value={q} name="legacyQuery" placeholder="Row, code, name or batch" onChange={e=>{search(e.target.value);go(0)}}/></label>
  <label>Review filter<select value={issue} name="legacyIssue" onChange={e=>{focus(e.target.value);go(0)}}><option value="">All rows</option><option value="flag">Needs review</option><option value="clear">No flags</option>
  {[...new Set(list.flatMap(r=>r.issues))].sort().map(i=><option key={i}>{i}</option>)}</select></label></div>
  <p>{list.filter(r=>r.issues.length).length} flagged in {section.toLowerCase()}. {section==='Farmers'?'Farmer codes are provisional. Only the last four phone digits are shown.':''}</p>
  <Grid heads={['DBF row','Code',section==='Batches'?'Batch':'Name',section==='Batches'?'Made / Expiry':section==='Products'?'Group / Unit / Pack / Tech':'Locality / Phone','Opening → Closing','Review']} rows={matches.slice(page*40,page*40+40).map(r=>[r.row,r.code,r.name,r.mapping,r.stock,r.issues.join(' · ')||'No flags'])}/>
- <div className="actions"><button disabled={!page} onClick={()=>go(page-1)}>Previous</button><span>{matches.length?page*40+1:0}–{Math.min(matches.length,page*40+40)} of {matches.length}</span><button disabled={(page+1)*40>=matches.length} onClick={()=>go(page+1)}>Next page</button></div></article></>}
+ <div className="actions"><button className="secondary" disabled={!page} onClick={()=>go(page-1)}>Previous page</button><span>{matches.length?page*40+1:0}–{Math.min(matches.length,page*40+40)} of {matches.length}</span><button className="secondary" disabled={(page+1)*40>=matches.length} onClick={()=>go(page+1)}>Next page</button></div></article></>}
  </div>
 }

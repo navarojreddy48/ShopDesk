@@ -1,6 +1,6 @@
 import type {View} from './types'
 import {report,estimate,savedCost} from './reports'
-import {units} from './settlement'
+import {units,followUps,saleIndex,returnedEarlier} from './settlement'
 
 export function percent(n:bigint,d:bigint){
  if(d<=0n)return '—'
@@ -48,8 +48,8 @@ export function performanceData(v:View,month=''){
   products.set(sku,x)
   return x
  }
- const bills=new Map(v.sales!.map(s=>[s.number,s]))
- const returned=new Map<string,number>()
+ const bills=saleIndex(v)
+ const returned=returnedEarlier(v)
  for(const s of v.sales!)if(inRange(s.draft.date)){
   village(s.draft.party,BigInt(s.result.total),false)
   s.draft.lines.forEach((l,i)=>{
@@ -60,7 +60,7 @@ export function performanceData(v:View,month=''){
    else x.cost+=cost
   })
  }
- for(const e of v.settlements!)if(e.input.kind==='Return'||e.input.kind==='Cancel'){
+ for(const e of followUps(v))if(e.input.kind==='Return'||e.input.kind==='Cancel'){
   const s=bills.get(e.input.invoice)!
   const include=inRange(e.input.date)
   if(include)village(s.draft.party,BigInt(e.value),true)

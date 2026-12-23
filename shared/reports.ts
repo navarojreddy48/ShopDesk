@@ -1,6 +1,6 @@
 import {billPaid} from './payables'
 import type {View} from './types'
-import {units} from './settlement'
+import {units,followUps,saleIndex,returnedEarlier} from './settlement'
 
 function row(){
  return {sales:0n,credits:0n,base:0n,cost:0n,missing:0,bills:0n,returns:0n,paid:0n,received:0n,refund:0n}
@@ -14,8 +14,8 @@ export function report(v:View,monthly:boolean){
  }
  const accounts=new Map(v.book!.people.map(p=>[p.id,{p,opening:0n,sales:0n,purchases:0n}]))
  for(const e of v.book!.entries)accounts.get(e.party)!.opening=BigInt(e.amount)*(e.side==='Debit'?1n:-1n)
- const invoices=new Map(v.sales!.map(s=>[s.number,s]))
- const returned=new Map<string,number>()
+ const invoices=saleIndex(v)
+ const returned=returnedEarlier(v)
  for(const s of v.sales!){
   const x=s.result
   post(s.draft.date,r=>{
@@ -33,7 +33,7 @@ export function report(v:View,monthly:boolean){
   post(c.date,r=>{r.received+=BigInt(c.amount)})
  }
  let walkIn=0n
- for(const e of v.settlements!){
+ for(const e of followUps(v)){
   const s=invoices.get(e.input.invoice)!,value=BigInt(e.value),kind=e.input.kind
   post(e.input.date,r=>{
    if(kind==='Refund')r.refund+=value

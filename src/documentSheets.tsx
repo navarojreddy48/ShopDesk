@@ -1,9 +1,10 @@
+import {showDate,dateText} from '../shared/dates'
 import {useState} from 'react'
 import type {View} from '../shared/types'
 import type {transactions} from '../shared/history'
 import {money} from '../shared/payables'
 import {Heading} from './output'
-import {Grid} from './reports'
+import {Grid} from './table'
 
 function Sheet({v,title,refNo,date,children}:{v:View,title:string,refNo:string,date:string,children:React.ReactNode}){
  return <div className="reports saleCopy paperSheet">
@@ -11,7 +12,7 @@ function Sheet({v,title,refNo,date,children}:{v:View,title:string,refNo:string,d
   <article>
    <header><div><h2>{v.shop}</h2><p>{v.profile?.address}</p>
    {v.profile?.gstin&&<p>GSTIN {v.profile.gstin}</p>}</div>
-   <div><h3>{title}</h3><p>{refNo}</p><p>{date.split('-').reverse().join('-')}</p></div></header>
+   <div><h3>{title}</h3><p>{refNo}</p><p>{showDate(date)}</p></div></header>
    {children}
    <div className="signOff"><span>Prepared by</span><span>Received by</span></div>
   </article>
@@ -53,10 +54,10 @@ export function VoucherList({v}:{v:View}){
    <Grid heads={['Account','Description','Amount']} rows={[[entry.account,entry.note,money(entry.amount)]]}/>
    <h3 className="paperTotal">Voucher total {money(entry.amount)}</h3>
   </Sheet></>
- const matches=rows.filter(x=>[x.date,x.refNo,x.kind,x.account,x.party,x.note].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+ const matches=rows.filter(x=>[dateText(x.date),x.refNo,x.kind,x.account,x.party,x.note].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
  return <article><h3>Voucher printing</h3>
   <label>Find voucher<input type="search" placeholder="Reference, date, supplier or reason" value={query} onChange={e=>search(e.target.value)}/></label>
-  {matches.length?<div className="stocktable"><table><thead><tr>{['Date','Reference','Type','Party / Note','Amount','View'].map(t=><th key={t}>{t}</th>)}</tr></thead>
-  <tbody>{matches.map(x=><tr key={x.id}><td>{x.date}</td><td>{x.refNo}</td><td>{x.kind}</td><td>{[x.party,x.note].filter(Boolean).join(' · ')}</td><td>{money(x.amount)}</td><td><button onClick={()=>pick(x.id)}>Open voucher</button></td></tr>)}</tbody></table></div>:<p>No matching vouchers for this year.</p>}
+  {matches.length?<div className="stocktable"><table className="n5"><thead><tr>{['Date','Reference','Type','Party / Note','Amount','View'].map(t=><th key={t}>{t}</th>)}</tr></thead>
+  <tbody>{matches.map(x=><tr key={x.id}><td>{showDate(x.date)}</td><td>{x.refNo}</td><td>{x.kind}</td><td>{[x.party,x.note].filter(Boolean).join(' · ')}</td><td>{money(x.amount)}</td><td><button className="secondary" onClick={()=>pick(x.id)}>Open voucher</button></td></tr>)}</tbody></table></div>:<p>No matching vouchers for this year.</p>}
  </article>
 }

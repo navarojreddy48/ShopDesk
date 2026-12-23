@@ -1,3 +1,4 @@
+import {showTime} from '../shared/dates'
 import {useLayoutEffect,useRef,useState} from 'react'
 
 declare global {
@@ -30,7 +31,7 @@ export function useEntryDraft<T>(scope:string,request:string,values:T,restore:(v
   last.current={scope,request,json}
   if(scope!==prev.scope||request!==prev.request){activate(false);load();return}
   if(json===prev.json)return
-  const time=new Date().toLocaleString('en-IN')
+  const time=showTime(new Date())
   const result=api(scope,request,JSON.stringify({time,request,values}))
   setStatus(result===null?'Draft could not be saved':'Draft saved')
   activate(true);expand(false)
@@ -46,7 +47,7 @@ export function useEntryDraft<T>(scope:string,request:string,values:T,restore:(v
  }
  function park(){
   if(!api||!hold||!active)return
-  const time=new Date().toLocaleString('en-IN')
+  const time=showTime(new Date())
   if(api(scope,request,JSON.stringify({request,time,values,held:true}))===null){
    setStatus('Could not hold bill. Your entry is still open.');return
   }
@@ -63,7 +64,7 @@ export function useEntryDraft<T>(scope:string,request:string,values:T,restore:(v
  const banner=api&&(hold||offer||status)?<div>
   <div className="actions">
    {hold&&<>
-    <button type="button" disabled={!active||hold.busy||paused} onClick={park}>Hold bill</button>
+    <button type="button" className="secondary" disabled={!active||hold.busy||paused} onClick={park}>Hold bill</button>
     <button type="button" className="secondary" aria-expanded={expanded} onClick={()=>{expand(!expanded);ask('')}}>Held bills ({others.length})</button>
    </>}
    {offer&&!expanded&&<>Unfinished draft · {offer.time}{controls(offer,true)}</>}

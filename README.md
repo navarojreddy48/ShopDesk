@@ -29,6 +29,7 @@ The first installation needs internet access. `npm start` builds and launches th
 
 ### Workspace, business and master records
 
+- Use **Year opening** from 1 April to carry products, parties, stock, dues, cash and bank into the selected year. Later March changes are posted with **Update opening**.
 - Switch financial years, use dashboard shortcuts and search modules with **Ctrl+K**. The app has one owner, manual sign-out and an optional startup password with a four-character minimum. There is no automatic idle lock.
 - Edit business details separately from the account, item, place, broker, technical and party-name directories. Maintain product codes, units, HSN, GST rates, purchase costs, retail and wholesale prices.
 - Manage customer and supplier contacts, villages, opening balances and ledger revisions. Search by name, code, village or phone. Phone numbers are optional. A matching phone can fill customer details, and confirming a sale can create a new customer. Optional full Aadhaar values are encrypted and excluded from invoices.
@@ -104,6 +105,12 @@ Inspect extracted DBF folders, preview migration by financial year and search or
 The active database is normally `%APPDATA%\shopdesk\workspace.sqlite`. The SQLite file itself is unencrypted. Protect the Windows account and keep the database and its related files together.
 
 - Create and verify encrypted `.shopdesk` snapshots. Retain the password used for each snapshot and keep a separate copy off the computer.
+- Snapshots are compressed. Versions built before this change cannot open new snapshots, while this version opens both formats.
+- Hourly copies are kept in full for two days, then one per day for 90 days and one per month after that. Manual and safety copies are never removed automatically.
+- A draft saved under a different Windows profile cannot be decrypted. Backups skip it, and recovery history shows how many were skipped. Posted records are always included.
+- If ShopDesk cannot open the workspace, close it and copy the whole `%APPDATA%\shopdesk` folder to another drive first. Then move `workspace.sqlite`, `workspace.sqlite-wal` and `workspace.sqlite-shm` out of that folder, start ShopDesk, and choose **Recover from backup**.
+- Backups that contain a year opening cannot be restored by versions built before Year opening was added.
+- Unexpected failures are recorded in `%APPDATA%\shopdesk\errors.log` with the operation and code location, without form values.
 - Use **Check database** to review SQLite integrity, transaction reconstruction and movement links. Check the draft and held-bill counts before restoring.
 - Verify the shop, period and snapshot contents before replacement. Test recovery on an isolated installation. Keep legacy source files and device-specific print preferences separately.
 - GitHub stores source code. Local databases, the shop product catalogue, raw legacy folders, exports, backups and installed dependencies are excluded from this checkout.

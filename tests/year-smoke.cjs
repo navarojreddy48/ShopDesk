@@ -1,0 +1,68 @@
+const {_electron}=require('playwright-core')
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict'),{randomUUID}=require('node:crypto')
+const {Store}=require('../build/desktop/store')
+// Opens FY 2026–27 from FY 2025–26 so the real clock is always past 1 April.
+const home=fs.mkdtempSync(path.join(os.tmpdir(),'shopdesk-year-ui-')),password='sample-owner-password'
+const db=new Store(path.join(home,'workspace.sqlite'))
+const ok=(...a)=>{const r=db.dispatch(...a);assert.equal(r.error,undefined);return r.view}
+ok('setup',{name:'owner',password,shop:'Demo Shop'});ok('year',{start:2025});ok('business',{address:'1 Test Street',gstin:'36AAPFU0939F1ZV',phone:''})
+ok('product',{sku:'UREA',name:'Urea',category:'Fertilizer',technical:'',manufacturer:'',hsn:'3102',unit:'bag',barcode:'',buy:'100',sell:'120',minimum:'0',extra:{gst:'5.00'}})
+ok('lot',{product:1,number:'B1',made:'',expiry:''});ok('move',{lot:1,period:2025,kind:'Opening',quantity:'100',reason:'Count',request:randomUUID()})
+for(const [code,kind] of [['CUST','Customer'],['SUP','Supplier']])ok('party',{code,name:kind+' One',kind,phone:'',village:'Demo',mandal:'',address:'',gstin:'',credit:'',extra:{}})
+ok('cash',{request:randomUUID(),period:2025,date:'2025-04-01',kind:'Opening',account:'Cash',amount:500000,note:'x',payment:null})
+ok('sale',{period:2025,date:'2026-03-20',series:'FR',party:1,tax:'Local',inclusive:true,place:'36 Telangana',round:true,discount:'0',cash:'0',upi:'0',card:'0',request:randomUUID(),lines:[{lot:1,quantity:'10',rate:'120',discount:'0',gst:'5.00'}]})
+ok('purchase',{kind:'Receipt',party:2,period:2025,date:'2026-03-25',ref:'DC1',note:'',request:randomUUID(),lines:[{lot:1,source:null,quantity:'50',amount:'0'}]})
+db.close()
+const shots=process.env.SHOP_SHOTS
+let app
+async function run(){
+ app=await _electron.launch({args:['--user-data-dir='+home,'.'],timeout:30000})
+ const p=await app.firstWindow(),errors=[];p.setDefaultTimeout(12000)
+ p.on('console',m=>{if(m.type()==='error')errors.push(m.text())});p.on('pageerror',e=>errors.push(String(e)));p.on('dialog',d=>d.accept())
+ const click=(name,exact=true)=>p.getByRole('button',{name,exact}).first().click()
+ const shot=async name=>{if(shots)await p.screenshot({path:path.join(shots,name+'.png'),fullPage:true})}
+ await p.locator('[name=name]').fill('owner');await p.locator('[name=password]').fill(password);await click('Sign in')
+ await p.locator('[name=financialYear]').selectOption('2026');await click('Continue to System')
+ await shot('year-dashboard');await click('Start FY 2026–27')
+ await p.getByText('No bank opening was entered for FY 2025–26',{exact:false}).waitFor()
+ await p.setViewportSize({width:810,height:620})
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ await shot('year-opening')
+ const start=p.getByRole('button',{name:'Start FY 2026–27',exact:true})
+ assert.ok(await start.isDisabled())
+ await p.locator('[name=countedCash]').fill('4800');await p.locator('[name=countedBank]').fill('9000.50');await p.locator('[name=checked]').check();await start.click()
+ await p.getByText('Year opening saved',{exact:false}).waitFor()
+ await p.getByText('Nothing needs to be posted',{exact:false}).waitFor()
+ const view=()=>p.evaluate(()=>window.desk.status().then(r=>r.view))
+ let v=await view()
+ assert.equal(v.inventory.moves[0].quantity,140000);assert.deepEqual(v.cash.map(c=>c.amount),[480000,900050])
+ // Return March goods in the new year.
+ const back=()=>p.getByLabel('Back to dashboard',{exact:true}).click()
+ await back();await click('Sales Return');await click('Sales in FY 2025–26');await click('Open');await click('Return items')
+ await p.locator('[name=entryDate]').fill('2026-04-05');await p.locator('[name=memo]').fill('Damaged');await p.locator('[name=return0]').fill('4')
+ await click('Review entry');await shot('year-return');await click('Confirm entry')
+ await p.getByText('Part returned',{exact:false}).waitFor();await p.getByText('CN/2026/000001',{exact:false}).waitFor()
+ v=await view();assert.equal(v.late.entries.length,1);assert.equal(v.inventory.moves.at(-1).quantity,4000)
+ // Bill March goods in the new year.
+ await back();await click('Purchases')
+ const supplier=p.getByPlaceholder(/supplier/i).first()
+ if(await supplier.count()){await supplier.fill('SUP');await p.keyboard.press('ArrowDown');await p.keyboard.press('Enter')}
+ await p.locator('[name=matchReceipt]').check()
+ await p.locator('[name=reference]').fill('INV1');await p.locator('[name=docDate]').fill('2026-04-06')
+ await p.locator('[name=purchaseProduct0]').fill('Urea');await p.locator('#buyOption1').click()
+ assert.match(await p.locator('[name=source0]').innerText(),/DC1 \(FY 2025–26\).*50 left/)
+ if(!await p.locator('[name=source0]').inputValue())await p.locator('[name=source0]').selectOption({index:1})
+ await p.locator('[name=qty0]').fill('50');await p.locator('[name=purchaseRate0]').fill('100')
+ await p.locator('[name=use_cash]').uncheck();await p.locator('[name=use_credit]').check()
+ await click('Review entry');await click('Confirm posting')
+ await p.getByText('Purchase entry posted',{exact:false}).waitFor()
+ v=await view();assert.equal(v.purchases.docs.length,1);assert.match(Object.values(v.sourceRefs)[0],/Receipt DC1/)
+ // Reminder and read-only state in the old year.
+ await back();await click('2026–2027');await p.locator('[name=financialYear]').selectOption('2025');await click('Continue to System')
+ await p.getByText('has already been opened from this year',{exact:false}).waitFor()
+ await click('View Sales');await click('Open');await p.getByText('Select that year to continue',{exact:false}).waitFor()
+ assert.equal(await p.getByRole('button',{name:'Return items'}).count(),0)
+ assert.deepEqual(errors,[])
+ console.log('PASS year opening, April return, April bill for March goods and old-year reminder')
+}
+run().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{await app?.close();fs.rmSync(home,{recursive:true,force:true})})

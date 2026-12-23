@@ -6,8 +6,8 @@
  "scripts": {
   "build": "tsc && rsbuild build",
   "start": "npm run build && electron .",
-  "test": "npm run build && node --test tests/entryChecks.cjs tests/ageing.cjs tests/hsn.cjs tests/core.cjs tests/recovery.cjs tests/inventory.cjs tests/parties.cjs tests/purchases.cjs tests/sales.cjs tests/settlement.cjs tests/reports.cjs tests/cash.cjs tests/tax.cjs tests/history.cjs tests/master.cjs tests/migration.cjs tests/legacy.cjs && node tests/ui.cjs",
-  "smoke": "node tests/smoke.cjs"
+  "test": "npm run build && node --test tests/yearOpening.cjs tests/hardening.cjs tests/entryChecks.cjs tests/ageing.cjs tests/hsn.cjs tests/core.cjs tests/recovery.cjs tests/inventory.cjs tests/parties.cjs tests/purchases.cjs tests/sales.cjs tests/settlement.cjs tests/reports.cjs tests/cash.cjs tests/tax.cjs tests/history.cjs tests/master.cjs tests/migration.cjs tests/legacy.cjs && node tests/ui.cjs",
+  "smoke": "node tests/smoke.cjs && node tests/year-smoke.cjs"
  },
  "dependencies": {
   "@node-rs/argon2": "2.2.2",

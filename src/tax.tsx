@@ -1,7 +1,9 @@
+import {useRecordScroll} from './scroll'
+import {showDate,showMonth} from '../shared/dates'
 import {issues,validGST} from '../shared/invoiceChecks'
 import {useState} from 'react'
 import {Heading} from './output'
-import {Grid} from './reports'
+import {Grid} from './table'
 import {gstReport,keys,values,plus,zero} from '../shared/tax'
 import {money} from '../shared/payables'
 import type {Command,View} from '../shared/types'
@@ -40,29 +42,31 @@ function Editor({v,p,busy,send,close}:Props&{p:ReturnType<typeof gstReport>['pur
  {history.map(x=><p key={x.request}>Revision {x.revision+1} / {x.note} / {x.gstin} / {fmt(values(x.books)).join(' / ')} / 2B {x.portal?fmt(values(x.portal)).join(' / '):'unchecked'}</p>)}</article>
 }
 export function TaxDesk(props:Props){
- const {v}=props,year=v.profile?.active
+ return props.v.profile?.active?<Tax {...props} year={props.v.profile.active}/>:<article>Select a financial year in Business.</article>
+}
+function Tax({year,...props}:Props&{year:number}){
+ const {v}=props
  const [month,period]=useState(''),[tab,set]=useState(0),[id,edit]=useState(0)
- if(!year)return <article>Select a financial year in Business.</article>
  const {sales,purchases,hsn,output,input,difference}=gstReport(v,month)
  const selected=purchases.find(p=>p.d.id===id)
+ useRecordScroll(!!selected)
  if(selected)return <div className="reports"><Editor {...props} p={selected} close={()=>edit(0)}/></div>
  const docs=tab===3?sales.filter(s=>s.original):sales
  const pending=purchases.filter(p=>!p.amounts).length
  const matched=purchases.filter(p=>p.diff)
  return <div className="reports saleCopy taxReport">
- <Heading title={v.shop+' / '+tabs[tab]+' / '+(month||year+'-'+(year+1))}/>
+ <Heading title={v.shop+' / '+tabs[tab]+' / '+(month?showMonth(month):year+'–'+(year+1))}/>
  <article><label>Reporting period<select name="gstMonth" value={month} onChange={e=>period(e.target.value)}><option value="">Full financial year</option>
- {Array.from({length:12},(_,i)=>new Date(Date.UTC(year,i+3,1)).toISOString().slice(0,7)).map(m=><option key={m}>{m}</option>)}</select></label>
- <div className="actions">{tabs.map((x,i)=><button key={x} className={tab===i?'':'secondary'} onClick={()=>set(i)}>{x}</button>)}</div>
+ {Array.from({length:12},(_,i)=>new Date(Date.UTC(year,i+3,1)).toISOString().slice(0,7)).map(m=><option key={m} value={m}>{showMonth(m)}</option>)}</select></label>
+ <div className="actions tabs" role="group" aria-label="GST report">{tabs.map((x,i)=><button key={x} aria-pressed={tab===i} className={tab===i?'':'secondary'} onClick={()=>set(i)}>{x}</button>)}</div>
  <p>Internal review only. No filing or input credit determination. Dates follow the document, including credits and cancellations.</p>
  {(tab===0||tab===3)&&<>
- <Grid heads={['Date / Reference','Customer / GSTIN',...labels,'Round','Total']} rows={docs.map(s=>[[s.date,s.kind,s.ref,s.original,s.mode].filter(Boolean).join(' / '),s.party,...fmt(s.amounts),money(s.round),money(s.total)])}/>
+ <Grid heads={['Date / Reference','Customer / GSTIN',...labels,'Round','Total']} rows={docs.map(s=>[[showDate(s.date),s.kind,s.ref,s.original,s.mode].filter(Boolean).join(' / '),s.party,...fmt(s.amounts),money(s.round),money(s.total)])}/>
  <h3>Register totals</h3><Grid heads={['Documents',...labels,'Total']} rows={[[String(docs.length),...fmt(docs.reduce((n,s)=>plus(n,s.amounts),zero())),money(docs.reduce((n,s)=>n+s.total,0n))]]}/></>}
  {tab===1&&<>
  <p>{pending} document(s) awaiting tax details. Bill and return totals include pending documents. Tax subtotal covers reviewed documents only.</p>
- <Grid heads={['Date / Reference','Supplier / GSTIN',...labels,'Total','Status']} rows={purchases.map(p=>[p.d.date+' / '+p.d.kind+' / '+p.d.ref,p.person.name+' / '+(p.review?.gstin||'—'),...fmt(p.amounts),money(p.total),p.state])}/>
- <Grid heads={['Reviewed',...labels,'All totals']} rows={[[String(purchases.length-pending),...fmt(input),money(purchases.reduce((n,p)=>n+p.total,0n))]]}/>
- <div className="actions">{purchases.map(p=><button key={p.d.id} className="secondary" onClick={()=>edit(p.d.id)}>Review {p.d.ref} / {p.person.name}</button>)}</div></>}
+ <Grid heads={['Date / Reference','Supplier / GSTIN',...labels,'Total','Status']} rows={purchases.map(p=>[showDate(p.d.date)+' / '+p.d.kind+' / '+p.d.ref,p.person.name+' / '+(p.review?.gstin||'—'),...fmt(p.amounts),money(p.total),p.state])} action={i=>{const p=purchases[i];return <button className="secondary" aria-label={'Review '+p.d.ref+' / '+p.person.name} onClick={()=>edit(p.d.id)}>Review</button>}}/>
+ <Grid heads={['Reviewed',...labels,'All totals']} rows={[[String(purchases.length-pending),...fmt(input),money(purchases.reduce((n,p)=>n+p.total,0n))]]}/></>}
  {tab===2&&<><p>Net outward quantities by HSN, customer GSTIN presence, tax mode, rate and unit. Missing codes need review.</p>
  <Grid heads={['HSN / Customer','Mode / Rate','Quantity',...labels]} rows={hsn.map(g=>[g.labels.slice(0,2).join(' / '),g.labels.slice(2,4).join(' / '),quantity(g.qty)+' '+g.labels[4],...fmt(g.amounts)])}/></>}
  {tab===5&&(()=>{
@@ -72,9 +76,9 @@ export function TaxDesk(props:Props){
   const warnings=issues(s)
   if(seen.has(s.number))warnings.push('Duplicate reference')
   seen.add(s.number)
-  return warnings.map(msg=>[s.draft.date,s.number,s.customer,msg])
+  return warnings.map(msg=>[showDate(s.draft.date),s.number,s.customer,msg])
  })
- for(const p of purchases)if(!p.review?.gstin||!validGST(p.review.gstin))rows.push([p.d.date,p.d.ref,p.person.name,p.review?.gstin?'Check supplier GSTIN':'No reviewed GSTIN · confirm registration if applicable'])
+ for(const p of purchases)if(!p.review?.gstin||!validGST(p.review.gstin))rows.push([showDate(p.d.date),p.d.ref,p.person.name,p.review?.gstin?'Check supplier GSTIN':'No reviewed GSTIN · confirm registration if applicable'])
  return <><h3>GST verification · {rows.length} flags</h3>
  <p>{bills.length} ShopDesk sales · {purchases.length} purchase documents. Offline checks cover standard GSTIN format and checksum, sales HSN length, supply treatment, duplicate sale numbers and recalculated amounts. Confirm registration on the GST portal. Archive copies excluded.</p>
  {rows.length>0&&<Grid heads={['Date','Reference','Party','Review']} rows={rows}/>}</>
@@ -85,7 +89,7 @@ export function TaxDesk(props:Props){
  <h3>Purchase documents against GSTR-2B</h3>
  <p>{pending} tax pending · {purchases.length-pending-matched.length} unchecked · {matched.filter(p=>p.state==='Difference').length} differences. Differences are books less manually entered GSTR-2B. Only amounts are compared.</p>
  <Grid heads={['Supplier / Document','Source',...labels]} rows={purchases.flatMap(p=>{
- const ref=[p.person.name,p.review?.gstin,p.d.date,p.d.kind,p.d.ref].filter(Boolean).join(' / ')
+ const ref=[p.person.name,p.review?.gstin,showDate(p.d.date),p.d.kind,p.d.ref].filter(Boolean).join(' / ')
  return [[ref,'Books',...fmt(p.amounts)],[p.d.ref,'GSTR-2B',...fmt(p.portal)],[p.d.ref,p.state,...fmt(p.diff)]]
  })}/>
  <Grid heads={['Compared documents',...labels]} rows={[[String(matched.length)+' / Net difference',...fmt(matched.reduce((n,p)=>plus(n,p.diff!),zero()))]]}/>

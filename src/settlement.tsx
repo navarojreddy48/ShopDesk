@@ -1,9 +1,11 @@
+import {showDate} from '../shared/dates'
 import {printedBatch} from '../shared/stockFlow'
 import {Output} from './output'
 import {useState,type ReactNode} from 'react'
 import {account,plan,type Entry,type EntryInput,type Kind} from '../shared/settlement'
 import {rupees,type Invoice} from '../shared/sales'
 import type {Command,View} from '../shared/types'
+import {yearName} from '../shared/yearOpening'
 
 const labels={Return:'Return items',Cancel:'Cancel invoice',Collect:'Collect payment',Refund:'Record refund'}
 const documents={Return:'Credit note',Cancel:'Cancellation record',Collect:'Payment receipt',Refund:'Refund receipt'}
@@ -12,18 +14,19 @@ function Slip({s,e}:{s:Invoice,e:Entry}){
  return <article className="saleCopy">
  <div className="row"><strong>TEST COPY · NOT FOR TAX USE</strong><Output title={e.number}/></div>
  <h2>{documents[e.input.kind]} · {e.number}</h2>
- <b className="identity">{s.shop} · {e.input.date}</b><p>{s.address} {s.gstin}</p>
- <h3>Original invoice {s.number} · {s.draft.date}</h3>
+ <b className="identity">{s.shop} · {showDate(e.input.date)}</b><p>{s.address} {s.gstin}</p>
+ <h3>Original invoice {s.number} · {showDate(s.draft.date)}</h3>
  <p>{s.customer} · {s.customerAddress} {s.customerGST}</p>
- {e.parts.length>0&&<><table><thead><tr><th>Item / Batch</th><th>Qty</th><th>Base</th><th>CGST</th><th>SGST</th><th>IGST</th></tr></thead><tbody>
+ {e.parts.length>0&&<><table className="n2 n3 n4 n5 n6"><thead><tr><th>Item / Batch</th><th>Qty</th><th>Base</th><th>CGST</th><th>SGST</th><th>IGST</th></tr></thead><tbody>
  {e.parts.map(p=>{const x=s.details[p.index];return <tr key={p.index}><td>{x.name}{printedBatch(x.batch)&&' · '+printedBatch(x.batch)}<br/>{x.hsn} · {s.draft.lines[p.index].gst}%</td><td>{p.units/1000} {x.unit}</td><td>{rupees(p.base)}</td><td>{rupees(p.cg)}</td><td>{rupees(p.sg)}</td><td>{rupees(p.ig)}</td></tr>})}
  </tbody></table><p>Rounding adjustment {rupees(e.rounding)}</p></>}
  <p>{e.input.method} {e.input.note}</p><h3>{rupees(e.value)}</h3>
  </article>
 }
-type Props={s:Invoice,v:View,busy:boolean,send:(c:Command,d?:unknown)=>Promise<boolean>,children:ReactNode}
-export function FollowUp({s,v,busy,send,children}:Props){
- const b=account(s,v.settlements!)
+type Props={s:Invoice,v:View,busy:boolean,send:(c:Command,d?:unknown)=>Promise<boolean>,children:ReactNode,late?:number}
+export function FollowUp({s,v,busy,send,children,late}:Props){
+ const b=account(s,[...v.settlements!,...(v.later||[])])
+ const crossed=!late&&!!v.later?.some(e=>e.input.invoice===s.number)
  const [doc,open]=useState(''),[a,set]=useState<EntryInput>(),[review,show]=useState(false),[error,warn]=useState('')
  const e=b.history.find(x=>x.number===doc)
  if(e)return <><button className="secondary" onClick={()=>open('')}>Back to sale</button><Slip e={e} s={s}/></>
@@ -31,27 +34,32 @@ export function FollowUp({s,v,busy,send,children}:Props){
   const cash=kind==='Collect'||kind==='Refund'
   const now=new Date()
   const today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-')
-  set({kind,invoice:s.number,revision:b.history.length,request:crypto.randomUUID(),date:today>=min&&today<=max?today:'',method:cash?'Cash':'',amount:cash?(Math.abs(b.net)/100).toFixed(2):'',note:'',quantities:cash?[]:b.left.map(q=>kind==='Cancel'?String(q/1000):'0')})
+  set({kind,invoice:s.number,revision:b.history.length,request:crypto.randomUUID(),date:today>=min&&today<=max?today:'',method:cash?'Cash':'',amount:cash?(limit/100).toFixed(2):'',note:'',quantities:cash?[]:b.left.map(q=>kind==='Cancel'?String(q/1000):'0')})
   show(false);warn('')
  }
- const min=b.history.at(-1)?.input.date||s.draft.date,max=s.draft.period+1+'-03-31'
+ const last=b.history.at(-1)?.input.date||s.draft.date,min=late&&last<late+'-04-01'?late+'-04-01':last,max=(late||s.draft.period)+1+'-03-31'
+ const limit=late?b.late:Math.abs(b.net)
  const update=(change:Partial<EntryInput>)=>{if(a)set({...a,...change});warn('')}
  const reversal=a?.kind==='Return'||a?.kind==='Cancel'
  const actions:Kind[]=[]
- if(b.left.some(Boolean))actions.push('Return')
- if(!b.returned.some(Boolean))actions.push('Cancel')
- if(b.net>0)actions.push('Collect')
- if(b.net<0)actions.push('Refund')
- const calc=review&&a&&a.revision===b.history.length?plan(s,b.history,a):null
+ if(!crossed){
+  if(b.left.some(Boolean))actions.push('Return')
+  if(!late&&!b.returned.some(Boolean))actions.push('Cancel')
+  if(!late&&b.net>0)actions.push('Collect')
+  if(late?b.late>0:b.net<0)actions.push('Refund')
+ }
+ const calc=review&&a&&a.revision===b.history.length?plan(s,b.history,a,!!late):null
  return <>
  <article key={b.history.length} className="follow">
  <small>{s.number} · {s.customer}</small>
- <h3>{b.status} · {balanceText(b.net)}</h3>
- {!a?<div className="actions">{actions.map(k=><button key={k} className={k==='Cancel'?'secondary':''} onClick={()=>start(k)}>{labels[k]}</button>)}</div>:
+ <h3>{late?(b.returned.some(Boolean)?b.status:'Previous year sale')+(b.late>0?' · Unrefunded credit '+rupees(b.late):''):b.status+' · '+balanceText(b.net)}</h3>
+ {late&&<p>Sold in FY {yearName(s.draft.period)}. Returns are dated in FY {yearName(late)}, add stock there and reduce the customer’s current balance. Collect earlier dues from the customer ledger.</p>}
+ {crossed&&<p>This sale has a return in FY {yearName(s.draft.period+1)}. Select that year to continue.</p>}
+ {!a?<div className="actions">{actions.map(k=><button key={k} className={k==='Cancel'||k==='Return'?'secondary':''} onClick={()=>start(k)}>{labels[k]}</button>)}</div>:
  <form className="purchase-form" onSubmit={async ev=>{
   ev.preventDefault()
   try{
-   plan(s,b.history,a)
+   plan(s,b.history,a,!!late)
    if(!review){show(true);return}
    if(await send('settle',{...a,invoice:s.internalNumber||s.number})){set(undefined);show(false)}
    else show(false)
@@ -66,13 +74,13 @@ export function FollowUp({s,v,busy,send,children}:Props){
  <div className="fields returnLines">{s.details.map((x,i)=>b.left[i]>0&&<label key={i}>{x.name}{printedBatch(x.batch)&&' · '+printedBatch(x.batch)} · {b.left[i]/1000} {x.unit} remaining
  <input name={'return'+i} type="number" readOnly={a.kind==='Cancel'} required step="0.001" min="0" max={b.left[i]/1000} value={a.quantities[i]} onChange={ev=>update({quantities:a.quantities.map((q,j)=>i===j?ev.target.value:q)})}/></label>)}</div></>:
  <><p>Record a payment already made. No money is transferred by ShopDesk.</p><div className="fields"><label>Method<select value={a.method} onChange={ev=>update({method:ev.target.value})}>{['Cash','UPI','Card','Bank'].map(k=><option key={k}>{k}</option>)}</select></label>
- <label>Amount (₹)<input name="entryAmount" type="number" step="0.01" min="0.01" max={Math.abs(b.net)/100} required value={a.amount} onChange={ev=>update({amount:ev.target.value})}/></label></div></>}
+ <label>Amount (₹)<input name="entryAmount" type="number" step="0.01" min="0.01" max={limit/100} required value={a.amount} onChange={ev=>update({amount:ev.target.value})}/></label></div></>}
  </fieldset>
- {calc&&<section className="posting"><b>{documents[a.kind]} · {rupees(calc.value)}</b><p>After posting · {balanceText(b.net+(a.kind==='Refund'?calc.value:-calc.value))}</p>Entries cannot be edited after confirmation.</section>}
+ {calc&&<section className="posting"><b>{documents[a.kind]} · {rupees(calc.value)}</b><p>After posting · {late?'Unrefunded credit '+rupees(b.late+(a.kind==='Refund'?-calc.value:calc.value)):balanceText(b.net+(a.kind==='Refund'?calc.value:-calc.value))}</p>Entries cannot be edited after confirmation.</section>}
  {error&&<p role="alert">{error}</p>}
  <div className="actions"><button type="button" className="secondary" disabled={busy} onClick={()=>review?show(false):set(undefined)}>{review?'Edit entry':'Discard'}</button>
  <button disabled={busy}>{review?'Confirm entry':'Review entry'}</button></div>
  </form>}
- {b.history.map(e=><div className="row" key={e.number}><span>{e.input.date} · {documents[e.input.kind]} {e.number}</span><b>{rupees(e.value)}</b><button className="secondary" onClick={()=>open(e.number)}>View document</button></div>)}
+ {b.history.map(e=><div className="row" key={e.number}><span>{showDate(e.input.date)} · {documents[e.input.kind]} {e.number}</span><b>{rupees(e.value)}</b><button className="secondary" onClick={()=>open(e.number)}>View document</button></div>)}
  </article>{children}</>
 }

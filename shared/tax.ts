@@ -1,7 +1,7 @@
 import type {View} from './types'
 import type {TaxReview} from '../desktop/tax'
 import type {Invoice} from './sales'
-import {units} from './settlement'
+import {units,followUps,saleIndex} from './settlement'
 export const keys=['base','cg','sg','ig'] as const
 type Split=TaxReview['books']
 export const values=(x:Split,sign=1n)=>keys.map(k=>BigInt(x[k])*sign)
@@ -16,14 +16,14 @@ export function gstReport(v:View,month:string){
   const key=JSON.stringify(labels),g=groups.get(key)||{labels,qty:0n,amounts:zero()}
   g.qty+=q;g.amounts=plus(g.amounts,a);groups.set(key,g)
  }
- const index=new Map(v.sales!.map(s=>[s.number,s]))
+ const index=saleIndex(v)
  const party=(s:Invoice)=>s.customer+' / '+(s.customerGST||'No GSTIN')
  for(const s of v.sales!)if(include(s.draft.date)){
   const r=s.result
   sales.push({date:s.draft.date,ref:s.number,original:'',party:party(s),mode:s.draft.tax,amounts:values(r),total:BigInt(r.total),round:BigInt(r.rounding),kind:'Sale'})
   r.lines.forEach((l,i)=>group(s,i,BigInt(units(s.draft.lines[i].quantity)),values(l)))
  }
- for(const e of v.settlements!)if(e.parts.length&&include(e.input.date)){
+ for(const e of followUps(v))if(e.parts.length&&include(e.input.date)){
   const s=index.get(e.input.invoice)!
   let amounts=zero()
   for(const p of e.parts){

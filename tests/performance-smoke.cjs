@@ -29,7 +29,7 @@ async function check(){
  await p.getByLabel('Analysis period').selectOption('2025-05')
  await click('Village sales')
  assert.equal(await p.getByLabel('Analysis period').inputValue(),'2025-05')
- await click('Dashboard')
+ await click('Back to dashboard')
  await p.locator('.tradePlot button').nth(5).click()
  await see('Financial year trend')
  assert.equal(await p.getByLabel('Comparison month',{exact:true}).inputValue(),'5')

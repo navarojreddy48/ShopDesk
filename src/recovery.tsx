@@ -1,7 +1,8 @@
+import {showTime} from '../shared/dates'
 import {useState} from 'react'
 import type {View,Command} from '../shared/types'
 type Props={v:View,busy:boolean,send:(cmd:Command,data?:unknown)=>Promise<boolean>}
-const stamp=(iso:string|number)=>new Date(iso).toLocaleString('en-IN')
+const stamp=(iso:string|number)=>showTime(iso)
 export function RecoveryPanel({v,busy,send}:Props){
  const [pick,choose]=useState('external')
  const [opened,show]=useState(false)
@@ -14,12 +15,12 @@ export function RecoveryPanel({v,busy,send}:Props){
  <form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);send('restore',{password:f.get('password'),confirm:f.get('confirm')})}}>
  <label>{v.first?'New owner password':'Current owner password'}<input name="password" type="password" required minLength={4} maxLength={128}/></label>
  <label>Type RESTORE to confirm<input name="confirm" pattern="RESTORE" required/></label>
- <button disabled={busy}>Restore verified snapshot</button><button type="button" className="secondary" onClick={()=>send('cancel')}>Cancel</button></form></article>
+ <div className="actions"><button disabled={busy}>Restore verified snapshot</button><button type="button" className="secondary" onClick={()=>send('cancel')}>Cancel</button></div></form></article>
  if(v.first&&!opened)return <button className="secondary" onClick={()=>show(true)}>Recover from backup</button>
  return <div className="recovery">
  {!v.first&&<><article><small>Current System Status</small><h3>{files.length?'Latest copy · '+stamp(Number(files[0].slice(0,13))):'Create your first backup'}</h3>
  {v.profile?.log.find(x=>['hourly','manual','safety'].includes(x.kind))?.result==='Failed'&&<p role="alert">Last backup failed. Check disk space and Windows access, then back up again.</p>}
- <p>Encrypted snapshots run hourly while signed in. Copy a verified file to another drive for protection against disk failure.</p>
+ <p>Encrypted snapshots run hourly while signed in. Older hourly copies are thinned to one a day after two days and one a month after 90 days. Manual and safety copies are kept. Copy a verified file to another drive for protection against disk failure.</p>
  <p>Check database verifies saved transactions and their stock links without changing your bills.</p>
  <div className="actions"><button disabled={busy} onClick={()=>send('backup')}>Back up now</button><button className="secondary" onClick={()=>send('folder')}>Open folder</button><button className="secondary" onClick={()=>send('check')}>Check database</button></div></article></>}
  {v.verification&&<article role="status"><h3>Transaction checks passed</h3><p>{v.verification}</p><p>Replayed in a separate temporary database. Archive-only documents excluded.</p></article>}
@@ -27,8 +28,8 @@ export function RecoveryPanel({v,busy,send}:Props){
  <form onSubmit={e=>{e.preventDefault();const password=new FormData(e.currentTarget).get('secret');send(pick==='external'?'external':'preview',{file:pick,password})}}>
  {!v.first&&<label>Snapshot<select value={pick} onChange={e=>choose(e.target.value)}><option value="external">Choose a file on this computer…</option>{files.map(f=><option key={f} value={f}>{stamp(+f.slice(0,13))} · {f.split('-')[1]} · {f.slice(0,13).slice(-3)}</option>)}</select></label>}
  <label>Backup password<input name="secret" type="password" autoComplete="off" required maxLength={128}/></label>
- <button disabled={busy}>{pick==='external'?'Choose file and verify':'Verify snapshot'}</button>
- {v.first&&<button className="secondary" type="button" onClick={()=>show(false)}>Cancel</button>}</form></article>
+ <div className="actions"><button disabled={busy}>{pick==='external'?'Choose file and verify':'Verify snapshot'}</button>
+ {v.first&&<button className="secondary" type="button" onClick={()=>show(false)}>Cancel</button>}</div></form></article>
  {!v.first&&<article><div className="row"><h3>Recovery history</h3><button className="secondary" onClick={()=>send('status')}>Refresh</button></div>
  {v.profile?.log.map((r,i)=><div className="row" key={i}><span>{stamp(r.created)}</span><span>{r.kind}</span><strong>{r.result}</strong></div>)}</article>}
  </div>
@@ -39,9 +40,9 @@ export function Business({v,busy,send}:Props){
  const now=new Date()
  return <>
  <article><small>ACCOUNTING PERIOD</small><h3>{p.active?'1 Apr '+p.active+' – 31 Mar '+(p.active+1):'Choose your financial year'}</h3>
- <p>Switching years does not move stock or create opening balances.</p>
- <div className="actions">{p.years.map(y=><button key={y} className={p.active===y?'':'secondary'} disabled={busy||p.active===y} onClick={()=>send('year',{start:y})}>{y}–{y+1}</button>)}</div>
- <form className="actions" onSubmit={e=>{e.preventDefault();send('year',{start:Number(new FormData(e.currentTarget).get('start'))})}}>
+ <p>Switching years does not move stock or balances. Use Year opening in Business Management to carry them forward.</p>
+ <div className="actions tabs" role="group" aria-label="Financial year">{p.years.map(y=><button key={y} aria-pressed={p.active===y} className={p.active===y?'':'secondary'} disabled={busy||p.active===y} onClick={()=>send('year',{start:y})}>{y}–{y+1}</button>)}</div>
+ <form className="actions yearForm" onSubmit={e=>{e.preventDefault();send('year',{start:Number(new FormData(e.currentTarget).get('start'))})}}>
  <label>Starting year<input type="number" name="start" required min={1900} max={2199} defaultValue={p.active||now.getFullYear()-(now.getMonth()<3?1:0)}/></label><button disabled={busy}>Add or select year</button></form></article>
  <form className="businessEditor" key={JSON.stringify([v.shop,p.address,p.phone,p.gstin,extra])} onSubmit={async e=>{
   e.preventDefault()

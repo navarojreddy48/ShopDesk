@@ -1,6 +1,8 @@
+import {useRecordScroll} from './scroll'
+import {showDate} from '../shared/dates'
 import {collectionPlan} from '../shared/collection'
 import {useProfitVisibility,estimateProfit,combineProfit,Profit} from './profit'
-import {belowCost,repeatSale} from '../shared/entryChecks'
+import {belowCost,repeatSale,futureDate} from '../shared/entryChecks'
 import {PreviousRate,previousRates} from './previousRates'
 import {useEntryDraft} from './drafts'
 import {PreviousBalance} from './previousBalance'
@@ -11,6 +13,8 @@ import {LocalCopy} from './localCopy'
 import {billNumber} from '../shared/billing'
 import {phoneKey,cleanId,validId} from '../shared/customer'
 import {HistoryDesk} from './history'
+import {PriorReturns} from './priorReturns'
+import {yearName} from '../shared/yearOpening'
 import {emptyFilter} from '../shared/history'
 import {preferences} from './invoiceSettings'
 import {QRCodeSVG} from 'qrcode.react'
@@ -44,7 +48,7 @@ function Copy({s,status,autoPrint,net}:{s:Invoice,status:string,net:number,autoP
  {checks.length>0&&<p className="outputTools" role="status">GST review · {checks.join(' · ')}</p>}
  <div className="billBody">
  <header className="billBrand">{prefs.logo&&<img alt="" src={prefs.logo}/>}<div><h2>{s.shop}</h2><p>{s.address}</p>{s.gstin&&<p>GSTIN {s.gstin}</p>}</div>
- <div><h3>{t('Invoice','బిల్లు')} {s.number}</h3><p>{d.date} · {te?teLabels[status]||status:status}</p></div></header>
+ <div><h3>{t('Invoice','బిల్లు')} {s.number}</h3><p>{showDate(d.date)} · {te?teLabels[status]||status:status}</p></div></header>
  <p>{te?({F:'ఎరువులు',P:'పురుగుమందులు',S:'విత్తనాలు',O:'ఇతర'}[d.series[0]]||d.series)+' · '+(d.series.endsWith('W')?'టోకు':'చిల్లర'):series[d.series as keyof typeof series]} · {d.tax==='None'?t('Non-GST','GST లేదు'):d.tax==='Local'?'CGST + SGST':'IGST'} {d.tax!=='None'&&(d.inclusive?t('inclusive','సహా'):t('exclusive','అదనం'))}</p>
  <b className="identity">{t('Bill to','కొనుగోలుదారు')} · {s.customer}</b><p>{[s.customerAddress,s.customerGST&&'GSTIN '+s.customerGST,d.place&&t('Place of supply','సరఫరా స్థలం')+' '+d.place].filter(Boolean).join(' · ')}</p>
  <div className="saleScroll"><table><thead><tr>{heads.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>
@@ -67,12 +71,17 @@ function blank(v:View):Draft{
 }
 export function SalesDesk(props:Props){
  const {v,history}=props
+ const [earlier,seeEarlier]=useState(false)
  const [session,restart]=useState(0),[printing,print]=useState(false)
  const [filters,changeFilters]=useState(emptyFilter),[chosen,pick]=useState('')
+ useRecordScroll(!!chosen)
  if(!history&&v.originalError&&!v.profile?.billing)return <article>Legacy invoice numbers unavailable. Check the archive before posting a sale.</article>
  if(!v.profile!.active)return <article>Select a financial year under Business first.</article>
  const one=v.sales!.find(s=>s.draft.request===chosen)
  if(one)return <><button className="secondary" onClick={()=>pick('')}>{history?'Back to invoices':'New sale'}</button><FollowUp {...props} s={one}><Copy key={one.number} net={account(one,v.settlements!).net} autoPrint={printing} s={one} status={account(one,v.settlements!).status}/></FollowUp></>
+ const crossing=props.returns&&!!v.yearPlan?.revision&&!!window.priorEntries
+ if(history&&crossing)return <><div className="actions tabs outputTools" role="group" aria-label="Sales year">{[false,true].map(x=><button key={String(x)} aria-pressed={x===earlier} className={x===earlier?'':'secondary'} onClick={()=>seeEarlier(x)}>Sales in FY {yearName(v.profile!.active!-(x?1:0))}</button>)}</div>
+ {earlier?<PriorReturns v={v} busy={props.busy} send={props.send}/>:<HistoryDesk v={v} open={pick} returns saved={filters} remember={changeFilters}/>}</>
  if(history)return <HistoryDesk v={v} open={pick} returns={props.returns} saved={filters} remember={changeFilters}/>
  return <Register key={session} {...props} fresh={()=>restart(x=>x+1)} posted={(id,p)=>{print(!!p);pick(id)}}/>
 }
@@ -276,13 +285,13 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
    setVillage(s.village);setSeparate(s.separate);setId('');reveal(undefined);confirm(false);resetNo()
    warn(s.hasId?'For privacy, re-enter the Aadhaar number before confirming.':'')
    return true
-  },false,fresh?{fresh,busy,label:s=>[s.personName||s.phone||'Walk-in',s.d.series,s.d.date,
+  },false,fresh?{fresh,busy,label:s=>[s.personName||s.phone||'Walk-in',s.d.series,showDate(s.d.date),
    s.d.lines.length+' lines',lots.find(b=>b.id===s.d.lines[0]?.lot)?.p.name||s.q].filter(Boolean).join(' · ')}:undefined)
  if(opened){
   const sale=v.sales!.find(s=>s.draft.request===opened)
   const original=v.originals?.find(o=>o.id===opened)
   return <><button className="secondary" onClick={resetNo}>Back to draft</button>
-   {sale?v.settlements!.some(e=>e.input.invoice===sale.number)?<><p>Linked payments, returns or cancellations prevent editing this bill.</p><Copy key={sale.number} net={account(sale,v.settlements!).net} s={sale} status={account(sale,v.settlements!).status}/></>:
+   {sale?[...v.settlements!,...(v.later||[])].some(e=>e.input.invoice===sale.number)?<><p>Linked payments, returns or cancellations prevent editing this bill.</p><Copy key={sale.number} net={account(sale,v.settlements!).net} s={sale} status={account(sale,v.settlements!).status}/></>:
     <Register key={sale.draft.request} initial={sale.draft.series} v={v} busy={busy} send={send} posted={()=>resetNo()} history={false} editing={sale}/>:
     original?<LocalCopy original={original} v={v} busy={busy} send={send}/>:<p>Bill unavailable.</p>}</>
  }
@@ -474,6 +483,7 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
  </article>
  </fieldset>
  {!!losses.length&&<p role="alert" className="billCaution">Below cost after discounts and charges · {losses.join(', ')}. Check the rate before confirming.</p>}
+ {futureDate(d.date)&&<p role="alert" className="billCaution">The bill date {d.date.split('-').reverse().join('-')} is in the future. Check the date before confirming.</p>}
  {duplicate&&<p role="alert" className="billCaution">Possible duplicate of {duplicate}. Same {d.party?'customer':'walk-in sale'}, date, products, quantities and total. Confirm only if this is a separate sale.</p>}
  {review&&r?<article><h3>Confirm sale</h3>{collection&&<div className="collectionReview">
   <strong>Previous balance payment · {collection.method} {fmt(received)}</strong>

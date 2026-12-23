@@ -2,6 +2,8 @@ import {useMemo,useState} from 'react'
 import {ArrowUpRight,ChartColumn,MapPin,Package,TrendingUp} from 'lucide-react'
 import {money} from '../shared/payables'
 import {performanceData,percent} from '../shared/performance'
+import {Grid} from './table'
+import {showDate} from '../shared/dates'
 import {journal} from '../shared/cash'
 import type {View} from '../shared/types'
 
@@ -10,10 +12,7 @@ type Data=ReturnType<typeof performanceData>
 const amount=(n:bigint|null)=>n===null?'Cost missing':money(n)
 const margin=(n:bigint|null,d:bigint)=>n===null?'—':percent(n,d)
 const variation=(n:bigint,previous?:bigint)=>previous===undefined||previous<=0n?'—':(n>previous?'+':'')+percent(n-previous,previous)
-function Table({heads,rows}:{heads:string[],rows:string[][]}){
- return rows.length?<div className="stocktable analysisGrid"><table><thead><tr>{heads.map((h,i)=><th key={i}>{h}</th>)}</tr></thead><tbody>
- {rows.map((r,i)=><tr key={i}>{r.map((cell,j)=><td key={j}>{cell}</td>)}</tr>)}</tbody></table></div>:<p>No matching activity for this period.</p>
-}
+const Table=(p:{heads:string[],rows:string[][]})=><Grid {...p} className="analysisGrid" empty="No matching activity for this period."/>
 function Period({data,month,change}:{data:Data,month:string,change:(m:string)=>void}){
  return <select aria-label="Analysis period" value={month} onChange={e=>change(e.target.value)}><option value="">Full financial year</option>{data.months.map(m=><option key={m.ym} value={m.ym}>{m.label}</option>)}</select>
 }
@@ -52,7 +51,7 @@ export function Analysis({v,index,initialMonth}:{v:View,index:number,initialMont
  return <section className="advancedReport">
  <div className="actions outputTools">
  {index!==2&&<Period data={a} month={month} change={change}/>}
- {index<2&&<input type="search" placeholder={index?'Find village':'Product or SKU'} value={query} onChange={e=>search(e.target.value)}/>}
+ {index<2&&<input type="search" aria-label={index?'Find village':'Product or SKU'} placeholder={index?'Find village':'Product or SKU'} value={query} onChange={e=>search(e.target.value)}/>}
  {index===0&&<><select value={category} aria-label="Product category" onChange={e=>filter(e.target.value)}><option value="">All categories</option>{['Fertilizer','Pesticide','Seed','Other'].map(c=><option key={c}>{c}</option>)}</select>
  <select aria-label="Order products" value={sort} onChange={e=>order(e.target.value)}><option value="Sales">Highest sales</option><option value="Profit">Highest profit</option><option value="Loss">Lowest profit</option></select></>}
  </div>
@@ -102,7 +101,7 @@ export function Highlights({v,day,open}:{v:View,day:string,open:(i:number,month:
  <div className="pulseGrid">{analysisTabs.map((t,k)=>{
  const Icon=icons[k]
  const labels=[lead?.name||archived?.name||'No sales',village?.name||'No linked village',i<0?best?.label||'No sales':variation(a.sales,prev?.sales),money(cash.closing)]
- const detail=[lead?money(lead.base)+' before GST':archived?money(archived.archive)+' original lines':'ShopDesk products',village?money(village.net)+' net sales':'Village sales',i<0?'Highest net sales':prev?'Sales vs '+prev.label:'First month of FY','Cash through '+through]
+ const detail=[lead?money(lead.base)+' before GST':archived?money(archived.archive)+' original lines':'ShopDesk products',village?money(village.net)+' net sales':'Village sales',i<0?'Highest net sales':prev?'Sales vs '+prev.label:'First month of FY','Cash through '+showDate(through)]
  return <button aria-label={t} key={t} onClick={()=>open(k,month)}><span><Icon size={16}/>{t}<ArrowUpRight size={15}/></span><strong title={labels[k]}>{labels[k]}</strong><small>{detail[k]}</small></button>
  })}</div>{!!cash.pending.length&&<p>Cash is provisional until supplier payment methods are assigned.</p>}
  </section>

@@ -1,4 +1,5 @@
 import type {View} from './types'
+import {followUps} from './settlement'
 export function billPaid(d:{adjustments?:{payment?:{cash:number,upi:number,card:number}}}){
  const p=d.adjustments?.payment
  return p?BigInt(p.cash)+BigInt(p.upi)+BigInt(p.card):0n
@@ -19,7 +20,8 @@ export function supplierAccount(v:View,id:number,excludeSale?:string){
   invoices.add(s.number)
   receivable+=BigInt(s.result.due)
  }
- for(const e of v.settlements??[]){
+ for(const x of v.late?.sales??[])if(x.sale.draft.party===id)invoices.add(x.sale.number)
+ for(const e of followUps(v)){
   if(invoices.has(e.input.invoice))receivable+=e.input.kind==='Refund'?BigInt(e.value):-BigInt(e.value)
  }
  return {initial,impact,due:impact.reduce((n,d)=>n+d.value,initial-receivable)}

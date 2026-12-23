@@ -12,6 +12,16 @@
 4. Review any opening difference after changing a prior-year bill. For accounts imported under separate IDs, the comparison requires a unique match on account type, name and GSTIN or ten-digit phone. Confirm the identity and reconcile archive-only dues manually. Previous sales turnover is never added as unpaid debt.
 5. Check Gross profit and the dashboard. New sale lines keep the product purchase rate in effect when posted. This estimate also applies to backdated and negative-stock sales. It is not an actual purchase-lot valuation. Changing product rates later does not reprice the old sale. Returns reverse the saved cost. Older sales without recorded cost show an unavailable estimate. The dashboard covers ShopDesk activity. Reports that include archive-only sales may show unavailable profit.
 
+### Starting a new financial year
+
+1. Before 1 April, enter the actual opening dues, cash and bank for the current year and count the stock. Year opening can only carry what ShopDesk has recorded.
+2. On or after 1 April, select the new year and open Year opening in Business Management. Check the stock, dues, cash and bank. Enter counted cash or the bank statement balance if it differs.
+3. Batches below zero are carried as they are after you tick the shortage box. Correct them after a physical count.
+4. Confirm once. ShopDesk makes a verified safety backup, then saves everything or nothing. There is no one-click undo.
+5. For late March entries, select the old year and post them there. Then select the new year and choose Update opening. Only the difference is posted. A counted cash or bank amount stays as entered.
+6. For goods sold last year and returned after 31 March, open Sales Return in the new year and choose the previous year's sales. The credit note, stock and balance change belong to the new year. Collect old dues from the customer ledger.
+7. A supplier bill dated after 31 March can use a previous-year receipt. Goods can also be returned against a previous-year bill. Check the GST treatment with your accountant.
+
 ### Recovery
 
 New encrypted backups include held bills and unfinished entry drafts. Restore replaces current drafts with the backup contents. Older backups have no drafts. A safety backup precedes replacement in an existing workspace. For a different PC, open the verified file in a fresh workspace and use the original backup password to preview. Local draft encryption must be available. A new owner password may be set for that fresh workspace.
@@ -21,6 +31,8 @@ A successful test restore does not establish that the live workspace or external
 ## ShopDesk Phase 2 · Sales and purchase entry
 
 Reopen ShopDesk using Open ShopDesk.cmd to load the updated build.
+
+Dates show as DD-MM-YYYY on screen and in Excel exports. Search boxes accept 24-12-2026, 24/12/2026 or 2026-12-24. Confirmation messages appear at the top right for a few seconds.
 
 ### Sales
 A below-cost warning uses the known product purchase rate, excluding GST from both sides. Final line checks include allocated charges and discounts. Warnings stay visible with profit hidden, without showing the purchase rate. If the purchase cost is missing, no comparison is possible. You can still confirm a valid sale.

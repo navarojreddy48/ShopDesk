@@ -1,4 +1,5 @@
 import type {View} from './types'
+import {saleIndex} from './settlement'
 type Line={source?:string,date:string,label:string,cash:bigint,bank:bigint,party:number|null,change:bigint,expense:bigint,link?:string}
 export function journal(v:View,date:string){
  const lines:Line[]=[]
@@ -33,6 +34,11 @@ export function journal(v:View,date:string){
  for(const e of v.settlements!){
   const a=e.input,n=BigInt(e.value)*(a.kind==='Refund'?-1n:1n)
   add(a.date,a.kind+' '+e.number+' / '+a.invoice,a.method==='Cash'?n:0n,a.method&&a.method!=='Cash'?n:0n,buyers.get(a.invoice),-n,0n,a.invoice,a.request)
+ }
+ const earlier=saleIndex({late:v.late})
+ for(const e of v.late?.entries||[]){
+  const a=e.input,n=BigInt(e.value)*(a.kind==='Refund'?-1n:1n)
+  add(a.date,a.kind+' '+e.number+' / '+a.invoice,a.method==='Cash'?n:0n,a.method&&a.method!=='Cash'?n:0n,earlier.get(a.invoice)?.draft.party??null,-n,0n,undefined,a.request)
  }
  const totals=new Map<number,bigint>()
  for(const l of v.purchases!.lines)totals.set(l.document,(totals.get(l.document)||0n)+BigInt(l.amount))

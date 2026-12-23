@@ -1,3 +1,5 @@
+import {showDate,showTime} from '../shared/dates'
+import {useRecordScroll} from './scroll'
 import {StockReview} from './stockReview'
 import {batchLabel,noBatch} from '../shared/stockFlow'
 import {Extras,withExtras} from './extras'
@@ -57,12 +59,13 @@ export function Catalogue(props:Props){
  const [q,search]=useState(''),[low,filter]=useState(false),[edit,select]=useState<number|null>(null)
  const precise=new Map(v.masters?.details.filter(m=>m.kind==='product'&&m.exactBuy).map(m=>[m.id,m.exactBuy]))
  const rows=s.products.filter(p=>[p.sku,p.name,p.barcode,p.technical,p.manufacturer,p.hsn,p.category].join(' ').toLowerCase().includes(q.trim().toLowerCase())&&(!low||(items.get(p.id)||0)<=p.minimum))
+ useRecordScroll(edit!==null)
  if(edit!==null)return <ProductForm {...props} item={s.products.find(p=>p.id===edit)} close={()=>select(null)}/>
  return <>{props.master&&<><ProductForm {...props} key={revision} close={()=>reset(x=>x+1)}/><h3>Products List</h3></>}<div className="actions catalogue"><input aria-label="Search products" placeholder="Search product, SKU, barcode or HSN" value={q} onChange={e=>search(e.target.value)}/>
- {active&&<button className={low?'':'secondary'} aria-pressed={low} onClick={()=>filter(!low)}>Low stock</button>}
+ {active&&<button className="secondary" aria-pressed={low} onClick={()=>filter(!low)}>Low stock</button>}
  {!props.master&&<button onClick={()=>select(0)}><Plus size={16}/>Add product</button>}</div>
  <article className="stocktable">{!rows.length?<><PackageOpen/><h3>{s.products.length?'No matching products':'Start your catalogue'}</h3><p>{s.products.length?'Try a different search or filter.':'Add a product, then go to Inventory to enter a batch and its opening stock.'}</p></>:
- <table><thead><tr><th>Product / SKU</th><th>Purchase</th><th>Sale</th><th>On hand</th><th> </th></tr></thead><tbody>
+ <table className="n2 n3 n4"><thead><tr><th>Product / SKU</th><th>Purchase</th><th>Sale</th><th>On hand</th><th><span className="srOnly">Actions</span></th></tr></thead><tbody>
  {rows.map(p=>{const n=items.get(p.id)||0;return <tr key={p.id}><td><b>{p.name}</b><div>{p.sku} · {p.category}</div></td><td data-label="Purchase">{precise.has(p.id)?'₹'+precise.get(p.id):price(p.buy)}</td><td data-label="Sale">{price(p.sell)}</td><td data-label="On hand">{active?<>{fmt(n)} {p.unit}{n<=p.minimum&&<div className="warn">Low stock</div>}</>:'Select year'}</td><td><button className="secondary" onClick={()=>select(p.id)}>Edit</button></td></tr>})}
  </tbody></table>}</article></>
 }
@@ -77,7 +80,7 @@ export function StockRoom({v,busy,send}:Props){
  const list=s.products.filter(x=>(!category||category===x.category)&&[x.name,x.sku,x.barcode,x.hsn].join(' ').toLowerCase().includes(query.trim().toLowerCase())&&(!status||(status==='Short'?short.has(x.id):status==='Low'?stock(x)<=x.minimum:status==='Out'?stock(x)<=0:stock(x)>x.minimum)))
  const p=list.find(x=>x.id===selected)||list[0]
  if(!period)return <article>Choose a financial year in Business before entering stock.</article>
- return <StockReview key={period} v={v} today={today()} busy={busy} send={send}><div className="metrics"><section>Total Items<b>{list.length}</b></section><section>Value at purchase rate<b>{price(list.reduce((n,x)=>n+stock(x)*x.buy/1000,0))}</b></section><section>Low Stock Alert<b>{list.filter(x=>stock(x)<=x.minimum).length}</b></section><section>Categories<b>{new Set(list.map(x=>x.category)).size}</b></section></div>
+ return <StockReview key={period} v={v} today={today()} busy={busy} send={send}><div className="metrics"><section>Total Items<b>{list.length}</b></section><section>Value at purchase rate<b>{price(list.reduce((n,x)=>n+stock(x)*x.buy/1000,0))}</b></section><section>Low Stock Alert<b className={list.some(x=>stock(x)<=x.minimum)?'warn':''}>{list.filter(x=>stock(x)<=x.minimum).length}</b></section><section>Categories<b>{new Set(list.map(x=>x.category)).size}</b></section></div>
  <article><h3>Filters &amp; Search</h3><div className="entryGrid"><label>Search Items<input placeholder="Name, SKU, barcode or HSN" value={query} onChange={e=>search(e.target.value)}/></label>
  <label>Category<select value={category} onChange={e=>setCategory(e.target.value)}><option value="">All categories</option>{categories.map(c=><option key={c}>{c}</option>)}</select></label>
  <label>Stock Status<select value={status} onChange={e=>setStatus(e.target.value)}><option value="">All stock</option><option value="Short">Batch shortages ({short.size})</option><option value="Low">Low stock</option><option value="Out">Out of stock</option><option value="Available">Above minimum</option></select></label>
@@ -104,8 +107,8 @@ function Lots({v,busy,send,p,period}:Props&{p:Product,period:number}){
  <label>Manufactured<input name="made" type="date"/></label><label>Expires<input name="expiry" type="date"/></label>
  <div className="actions"><button disabled={busy}>Save batch</button>{lot&&<button type="button" className="secondary" onClick={()=>show(false)}>Cancel</button>}</div></form></article>}
  {lot&&!add&&<>
- <article className="stocktable"><h3>Batches</h3><table><thead><tr><th>Batch</th><th>Made</th><th>Expires</th><th>Balance</th></tr></thead><tbody>
- {batches.map(b=><tr key={b.id}><td><button aria-pressed={lot.id===b.id} className={lot.id===b.id?'':'secondary'} onClick={()=>{choose(b.id);setKind('')}}>{batchLabel(b.number)}</button></td><td>{b.made||'—'}</td><td>{b.expiry||'—'}<div className={b.expiry&&b.expiry<=today(30)?'warn':''}>{expiry(b.expiry)}</div></td><td>{(lots.get(b.id)||0)<0?<strong className="warn">Shortage {fmt(-lots.get(b.id)!)}</strong>:fmt(lots.get(b.id)||0)} {p.unit}</td></tr>)}
+ <article className="stocktable"><h3>Batches</h3><table className="n4"><thead><tr><th>Batch</th><th>Made</th><th>Expires</th><th>Balance</th></tr></thead><tbody>
+ {batches.map(b=><tr key={b.id}><td><button aria-pressed={lot.id===b.id} className="secondary" onClick={()=>{choose(b.id);setKind('')}}>{batchLabel(b.number)}</button></td><td>{showDate(b.made)||'—'}</td><td>{showDate(b.expiry)||'—'}<div className={b.expiry&&b.expiry<=today(30)?'warn':''}>{expiry(b.expiry)}</div></td><td>{(lots.get(b.id)||0)<0?<strong className="warn">Shortage {fmt(-lots.get(b.id)!)}</strong>:fmt(lots.get(b.id)||0)} {p.unit}</td></tr>)}
  </tbody></table></article>
  {shortage>0&&<article><h3>Shortage · {fmt(shortage)} {p.unit}</h3>
  <p>A receipt in this batch reduces the shortage automatically. Match a different batch below only if it supplied this stock. The original invoice stays unchanged.</p>
@@ -118,7 +121,7 @@ function Lots({v,busy,send,p,period}:Props&{p:Product,period:number}){
  <label>Quantity<input type="number" name="matchQty" min="0.001" max={shortage/1000} step="0.001" required defaultValue={shortage/1000}/></label>
  <button disabled={busy}>Match shortage</button></form>:<p>Receive stock in Purchase Entry to match this shortage.</p>}</article>}
  <article><h3>Record stock · {batchLabel(lot.number)}</h3>
- {(lots.get(lot.id)||0)>0&&<button type="button" className="secondary" disabled={busy} onClick={()=>setKind('Decrease')}>Remove stock</button>}
+ {(lots.get(lot.id)||0)>0&&<div className="actions"><button type="button" className="secondary" disabled={busy} onClick={()=>setKind('Decrease')}>Remove stock</button></div>}
  {kind==='Decrease'&&<p>Enter the quantity to remove and a reason. Available · {fmt(lots.get(lot.id)||0)} {p.unit}. The movement stays in history.</p>}
  {lot.expiry&&lot.expiry<today()&&<p className="warn"><AlertTriangle size={16}/>Expired batch. Record physical counts only.</p>}
  <form className="fields" key={lot.id+'-'+history.length+'-'+(kind==='Decrease')} onSubmit={async e=>{
@@ -132,6 +135,6 @@ function Lots({v,busy,send,p,period}:Props&{p:Product,period:number}){
  <div className="actions"><button disabled={busy}>Record movement</button></div>
  </form></article>
  <article className="stocktable"><h3>Movement history · {batchLabel(lot.number)}</h3>
- {!history.length?<p>No entries for this batch in the selected year.</p>:<table><thead><tr><th>Recorded</th><th>Type</th><th>Change</th><th>Reason</th></tr></thead><tbody>{history.reverse().map(m=><tr key={m.id}><td>{new Date(m.created).toLocaleString('en-IN')}</td><td>{m.kind}</td><td>{sign(m)>0?'+':''}{fmt(sign(m))} {p.unit}</td><td>{m.reason}</td></tr>)}</tbody></table>}</article></>}
+ {!history.length?<p>No entries for this batch in the selected year.</p>:<table className="n3"><thead><tr><th>Recorded</th><th>Type</th><th>Change</th><th>Reason</th></tr></thead><tbody>{history.reverse().map(m=><tr key={m.id}><td>{showTime(m.created)}</td><td>{m.kind}</td><td>{sign(m)>0?'+':''}{fmt(sign(m))} {p.unit}</td><td>{m.reason}</td></tr>)}</tbody></table>}</article></>}
  </>
 }

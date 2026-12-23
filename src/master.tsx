@@ -33,8 +33,8 @@ function Lookup({v,busy,send,kind}:Props&{kind:DirectoryKind}){
  <div className="actions"><button disabled={busy}>Save {kind.toLowerCase()}</button><button type="button" className="secondary" onClick={clear}>Cancel</button></div>
  </form></article>
  <article className="stocktable"><h3>{kind==='Technical'?kind:kind+'s'} List</h3><div className="actions catalogue"><input aria-label="Find master record" placeholder="Find code or name" value={q} onChange={e=>search(e.target.value)}/>
- <button className="secondary" onClick={()=>show(!archived)}>{archived?'Active only':'Include archived'}</button>
+ <button className="secondary" aria-pressed={archived} onClick={()=>show(!archived)}>Include archived</button>
  </div>
- {filtered.length?<table><thead><tr><th>Code</th><th>Name</th>{kind==='Technical'&&<th>HSN</th>}<th>Linked records</th><th>Status</th><th></th></tr></thead>
- <tbody>{filtered.map(x=><tr key={x.code}><td>{x.code}</td><td>{x.name}</td>{kind==='Technical'&&<td>{x.hsn}</td>}<td>{v.masters!.details.filter(d=>d.data[kind]===x.code).length}</td><td>{x.active?'Active':'Archived'}</td><td><button className="secondary" onClick={()=>{edit(x.code);reset(n=>n+1)}}>Edit</button></td></tr>)}</tbody></table>:<p>No matching records.</p>}</article></div>
+ {filtered.length?<table className={kind==='Technical'?'n4':'n3'}><thead><tr><th>Code</th><th>Name</th>{kind==='Technical'&&<th>HSN</th>}<th>Linked records</th><th>Status</th><th><span className="srOnly">Actions</span></th></tr></thead>
+ <tbody>{filtered.map(x=><tr key={x.code}><td>{x.code}</td><td>{x.name}</td>{kind==='Technical'&&<td>{x.hsn}</td>}<td>{v.masters!.details.filter(d=>d.data[kind]===x.code).length}</td><td>{x.active?'Active':'Archived'}</td><td><button className="secondary" onClick={()=>{edit(x.code);reset(n=>n+1)}}>Edit</button></td></tr>)}</tbody></table>:<p>{q?'No matching records.':rows.length?'All records are archived.':'No records yet. Add the first one here.'}</p>}</article></div>
 }

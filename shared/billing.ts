@@ -1,4 +1,5 @@
 import type {View} from './types'
+import {yearName} from './yearOpening'
 export function seriesBases(refs:Iterable<string>){
  const bases:Record<string,number>={}
  for(const ref of refs){
@@ -22,5 +23,11 @@ export function displayBills(view:View){
   s.number=billNumber(bases,s.draft.series,s.seq)
   lookup.set(s.internalNumber,s.number)
  }
- for(const e of view.settlements||[])e.input.invoice=lookup.get(e.input.invoice)||e.input.invoice
+ // Name the year on earlier invoices so their numbers cannot be confused with this year's.
+ for(const {sale:s} of view.late?.sales||[]){
+  s.internalNumber=s.number
+  s.number=billNumber(view.late!.billing||{},s.draft.series,s.seq)+' (FY '+yearName(s.draft.period)+')'
+  lookup.set(s.internalNumber,s.number)
+ }
+ for(const e of [...(view.settlements||[]),...(view.late?.entries||[]),...(view.later||[])])e.input.invoice=lookup.get(e.input.invoice)||e.input.invoice
 }

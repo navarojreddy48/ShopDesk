@@ -56,3 +56,8 @@ export function purchaseMatch(v:View,party:number,period:number,date:string,ref:
     signature(lines.map(l=>({product:lots.get(l.lot!)||0,quantity:String(l.quantity/1000)})))===input)return {ref:b.ref,exact:false}
  }
 }
+
+export function futureDate(date:string,now=new Date()){
+ const today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-')
+ return !!date&&date>today
+}

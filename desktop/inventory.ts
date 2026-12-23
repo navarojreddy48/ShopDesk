@@ -1,6 +1,7 @@
 import {randomUUID} from 'node:crypto'
 import {DatabaseSync} from 'node:sqlite'
 import {z} from 'zod'
+import {inYear} from './yearFilter'
 export class Notice extends Error{}
 const id=z.number().int().positive()
 const label=z.string().trim().min(1).max(100)
@@ -31,6 +32,8 @@ export function migrateStock(db:DatabaseSync){
  PRAGMA user_version=4; COMMIT;`)
  }catch(e){db.exec('ROLLBACK');throw e}
 }
+// Pricing and stock checks look up movements by batch across years.
+export function indexMoves(db:DatabaseSync){db.exec('CREATE INDEX IF NOT EXISTS moves_by_lot ON moves(lot,period)')}
 export function stock(db:DatabaseSync,all=false):Stock{
  return {
   products:db.prepare('SELECT * FROM products ORDER BY name COLLATE NOCASE').all(),
@@ -88,13 +91,13 @@ export function writeStock(db:DatabaseSync,cmd:'product'|'lot'|'move',input:unkn
   }).parse(input)
   if(!db.isTransaction||db.prepare('SELECT active FROM profile').get()?.active!==count.period)throw new Notice('Check the financial year before counting.')
   const seen=new Set<number>()
-  const current=db.prepare(`SELECT l.number,COALESCE(json_extract(d.snapshot,'$.period'),?) AS fy,
+  const current=db.prepare(`SELECT l.number,(${inYear}) AS usable,
    COALESCE((SELECT SUM(CASE WHEN kind='Decrease' THEN -quantity ELSE quantity END) FROM moves WHERE lot=l.id AND period=?),0) AS balance
-   FROM lots l LEFT JOIN master_details d ON d.id=l.product AND d.kind='product' WHERE l.id=?`)
+   FROM lots l LEFT JOIN master_details m ON m.id=l.product AND m.kind='product' WHERE l.id=?`)
   let changes=0
   for(const row of count.rows){
-   const b=current.get(count.period,count.period,row.lot)
-   if(!b||b.fy!==count.period||seen.has(row.lot)||/^\[(CHECK|UNALLOCATED)\]/.test(String(b.number)))throw new Notice('Choose each verified batch once.')
+   const b=current.get(count.period,count.period,count.period,count.period,count.period,row.lot)
+   if(!b||!b.usable||seen.has(row.lot)||/^\[(CHECK|UNALLOCATED)\]/.test(String(b.number)))throw new Notice('Choose each verified batch once.')
    seen.add(row.lot)
    if(b.balance!==row.expected)throw new Notice('Stock changed since counting. Discard this count and recount before posting.')
    if(row.expected<0)throw new Notice('Resolve batch shortages before counting.')

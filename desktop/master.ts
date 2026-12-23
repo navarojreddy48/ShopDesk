@@ -5,7 +5,7 @@ import {accountFields,itemFields,formats,directories} from '../shared/master'
 const code=z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9._/-]{0,31}$/)
 const record=z.strictObject({kind:z.enum(directories),code,name:z.string().trim().min(1).max(120),hsn:z.string().regex(/^(?:[0-9]{4}|[0-9]{6}|[0-9]{8})?$/),active:z.boolean()})
 const exactBuy=z.string().regex(/^\d{1,9}(\.\d{1,6})?$/)
-const detail=z.strictObject({exactBuy:exactBuy.optional(),period:z.number().int().min(1900).max(2199).optional(),kind:z.enum(['party','product']),id:z.number().int().positive(),data:z.record(z.string(),z.string().trim().max(120))})
+const detail=z.strictObject({exactBuy:exactBuy.optional(),period:z.number().int().min(1900).max(2199).optional(),through:z.number().int().min(1900).max(2199).optional(),kind:z.enum(['party','product']),id:z.number().int().positive(),data:z.record(z.string(),z.string().trim().max(120))})
 export const masterSchema=z.strictObject({records:z.array(record),details:z.array(detail)})
 export type Masters=z.infer<typeof masterSchema>
 export function migrateMaster(db:DatabaseSync){
@@ -35,6 +35,7 @@ export function saveDetail(db:DatabaseSync,input:unknown,restore=false){
  if(restore&&prior)throw new Notice('Duplicate master detail.')
  const saved=prior?detail.parse(JSON.parse(String(prior.snapshot))):undefined
  if(saved?.period)a.period=saved.period
+ if(saved?.through)a.through=saved.through
  const old=saved?.data||{}
  const fields=party?accountFields:itemFields
  for(const [k,v] of Object.entries(a.data)){

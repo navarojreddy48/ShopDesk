@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react'
+import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import type {PDFDocumentProxy} from 'pdfjs-dist'
 
@@ -6,9 +6,13 @@ export function PrintPreview({close,save,title}:{close:()=>void,save:()=>void,ti
  const modal=useRef<HTMLDialogElement>(null),paper=useRef<HTMLCanvasElement>(null)
  const [doc,setDoc]=useState<PDFDocumentProxy>(),[page,setPage]=useState(1),[zoom,setZoom]=useState(100)
  const [ready,setReady]=useState(false),[failed,fail]=useState(false)
- useEffect(()=>{
+ // Closing before the element is removed lets the browser return focus to the Print button.
+ useLayoutEffect(()=>{
   const dialog=modal.current!
   dialog.showModal()
+  return ()=>dialog.close()
+ },[])
+ useEffect(()=>{
   let active=true,dispose=()=>{}
   async function load(){
    const [pdf,worker,bytes]=await Promise.all([import('pdfjs-dist'),
@@ -22,7 +26,7 @@ export function PrintPreview({close,save,title}:{close:()=>void,save:()=>void,ti
    if(active)setDoc(document)
   }
   load().catch(e=>{if(active){console.error(e.message);fail(true)}})
-  return ()=>{active=false;dispose();dialog.close()}
+  return ()=>{active=false;dispose()}
  },[])
  useEffect(()=>{
   if(!doc)return

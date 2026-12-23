@@ -7,24 +7,32 @@ import {cashEntries,postCash,migrateCash} from './cash'
 import {DatabaseSync} from 'node:sqlite'
 import {hashSync,verifySync,Algorithm} from '@node-rs/argon2'
 import {z} from 'zod'
-import type {View,Result,Command} from '../shared/types'
+import type {View,Result,Command,PriorEntries} from '../shared/types'
 const name=z.string().trim().regex(/^[a-zA-Z0-9._-]{3,40}$/).toLowerCase()
 const password=z.string().min(4).max(128).refine(s=>s.trim().length>=4)
 const shop=z.string().trim().min(2).max(80)
 const hash=(s:string)=>hashSync(s,{algorithm:Algorithm.Argon2id,memoryCost:32768,timeCost:3,parallelism:1})
-import {billCopies,copySchema,writeCopy,Recovery,Notice,profile,upgrade,integrity,year,businessForm,writeDetails,scan} from './recovery'
-import {migrateStock,stock,writeStock} from './inventory'
+import {billCopies,billingFor,copySchema,writeCopy,Recovery,Notice,profile,upgrade,integrity,year,businessForm,writeDetails,scan} from './recovery'
+import {migrateStock,indexMoves,stock,writeStock} from './inventory'
 import {migrateBook,book,writeBook} from './parties'
-import {migratePurchases,purchases,postPurchase} from './purchases'
+import {migratePurchases,purchases,postPurchase,sourceUse,sourceRefs,openSources} from './purchases'
 import {migrateSales,sales,postSale} from './sales'
-import {migrateEvents,entries,writeEvent} from './settlement'
+import {migrateEvents,entries,writeEvent,lateReturns,laterEntries} from './settlement'
+import {carryTable,openingItems,started,yearBooks} from './yearBooks'
+import {openYear,yearPlan} from './yearOpening'
+import {available} from '../shared/master'
 export class Store{
  private db:DatabaseSync
- readonly recovery:Recovery
+ recovery!:Recovery
  private current=''
+ now=()=>new Date()
  private dummy=hash('temporary dummy value')
- constructor(path:string,private vault?:Pick<typeof import('electron').safeStorage,'isEncryptionAvailable'|'encryptString'|'decryptString'>){
+ constructor(path:string,private vault?:Pick<typeof import('electron').safeStorage,'isEncryptionAvailable'|'encryptString'|'decryptString'>,private report:(action:string,error:unknown)=>void=()=>{}){
   this.db=new DatabaseSync(path)
+  try{this.prepare(path,vault)}catch(e){if(this.db.isOpen)this.db.close();throw e}
+  indexMoves(this.db);this.db.exec(carryTable)
+ }
+ private prepare(path:string,vault?:Store['vault']){
   this.db.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=3000;')
   const version=this.db.prepare('PRAGMA user_version').get()!.user_version
   this.recovery=new Recovery(this.db,path+'.backups',vault)
@@ -114,8 +122,17 @@ export class Store{
   else this.db.prepare('DELETE FROM entry_drafts WHERE scope=? AND request=?').run(scope,request)
   return ''
  }
+ // Last year's documents, loaded only when an entry crosses 31 March.
+ priorEntries():PriorEntries|null{
+  const active=profile(this.db).active
+  if(!this.signedIn()||!active||!started(this.db,active))return null
+  const year=active-1
+  return {year,billing:billingFor(this.db,year),sales:sales(this.db,true,year),settlements:[...entries(this.db,true,year),...laterEntries(this.db,year)],sources:openSources(this.db,year)}
+ }
  close(){this.lock();this.db.close()}
  lock(){this.current='';this.recovery.clear()}
+ signedIn(){return !!this.current&&!!this.db.prepare('SELECT 1 FROM workspace WHERE name=?').get(this.current)}
+ private closing(input:unknown){const a=input as {closing?:unknown,statement?:unknown}|null;return !!a&&typeof a==='object'&&!!(a.closing||a.statement)}
  private audit(action:string){this.db.prepare('INSERT INTO audit(actor,action) VALUES(?,?)').run(this.current||'Signed out',action)}
  private view():View{
   const config=this.db.prepare('SELECT shop,name FROM workspace').get() as {shop:string,name:string}|undefined
@@ -123,37 +140,47 @@ export class Store{
   if(this.current!==config.name)return {first:false}
   const events=this.db.prepare('SELECT time,actor,action FROM audit ORDER BY id DESC LIMIT 30').all() as View['events']
   const info=profile(this.db),catalog=stock(this.db),directory=book(this.db),extra=masters(this.db)
-  const other=extra.details.filter(x=>x.period&&x.period!==info.active)
+  const other=extra.details.filter(x=>!available(x,info.active))
   if(other.length){
    const products=new Set(other.filter(x=>x.kind==='product').map(x=>x.id))
    const parties=new Set(other.filter(x=>x.kind==='party').map(x=>x.id))
    catalog.products=catalog.products.filter(x=>!products.has(x.id))
    catalog.lots=catalog.lots.filter(x=>!products.has(x.product))
    directory.people=directory.people.filter(x=>!parties.has(x.id))
-   extra.details=extra.details.filter(x=>!x.period||x.period===info.active)
+   extra.details=extra.details.filter(x=>available(x,info.active))
   }
-  return {priorClosing:info.active?priorClosing(this.db,info.active):{},copies:billCopies(this.db).filter(c=>c.period===info.active),automatic:!!this.db.prepare('SELECT 1 FROM local_access').get(),protectedIds:this.db.prepare('SELECT party FROM customer_secrets').all().map(r=>Number(r.party)),first:false,shop:config.shop,me:{name:config.name},events,masters:extra,tax:reviews(this.db),cash:cashEntries(this.db),settlements:entries(this.db),sales:sales(this.db),purchases:purchases(this.db),book:directory,inventory:catalog,profile:info,backups:this.recovery.list()}
+  const year=info.active
+  const before=year&&info.years.includes(year-1)?yearBooks(this.db,year-1):undefined
+  const across=year?{yearPlan:yearPlan(this.db,year,this.now(),before),nextStarted:started(this.db,year+1),late:{...lateReturns(this.db,year),billing:billingFor(this.db,year-1)},
+   later:laterEntries(this.db,year),sourceUse:sourceUse(this.db,year),sourceRefs:sourceRefs(this.db,year),openingItems:openingItems(this.db,year)}:{}
+  return {...across,priorClosing:info.active?priorClosing(this.db,info.active,before):{},copies:billCopies(this.db).filter(c=>c.period===info.active),automatic:!!this.db.prepare('SELECT 1 FROM local_access').get(),protectedIds:this.db.prepare('SELECT party FROM customer_secrets').all().map(r=>Number(r.party)),first:false,shop:config.shop,me:{name:config.name},events,masters:extra,tax:reviews(this.db),cash:cashEntries(this.db),settlements:entries(this.db),sales:sales(this.db),purchases:purchases(this.db),book:directory,inventory:catalog,profile:info,backups:this.recovery.list()}
  }
  private verify(user:string,secret:string){
   const row=this.db.prepare('SELECT digest FROM workspace WHERE name=?').get(user)
   if(!verifySync(String(row?.digest??this.dummy),secret)||!row){
    this.audit('Authentication failed')
+   // Slow repeated guesses. The correct password always works immediately, including after a restart.
+   const recent=this.db.prepare("SELECT action,time>datetime('now','-1 minute') AS fresh FROM audit WHERE action<>'Access denied' ORDER BY id DESC LIMIT 6").all()
+   if(recent.length===6&&recent.every(r=>r.fresh&&r.action==='Authentication failed'))Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,1000)
    throw new Notice('Check your username and password.')
   }
  }
  dispatch(cmd:Command,input?:unknown,selectedPath?:string):Result{
   const before=this.current
+  let committed=false
   try{
-   const v=this.view()
-   if(cmd==='status')return {view:v}
+   if(cmd==='status')return {view:this.view()}
+   const me=this.signedIn()?{name:this.current}:undefined
+   const first=!this.db.prepare('SELECT 1 FROM workspace').get()
+   const v={me,first}
    if(cmd==='logout'){if(v.me)this.audit('Signed out');this.lock();return {view:this.view()}}
-   if(cmd==='cancel'){this.recovery.cancel();return {view:v}}
+   if(cmd==='cancel'){this.recovery.cancel();return {view:this.view()}}
    if(v.me||v.first){
     if(cmd==='preview'||cmd==='external'){
      const a=z.strictObject({file:z.string().optional(),password:z.string().min(1).max(128)}).parse(input)
-     if(cmd==='external'&&!selectedPath)return {view:v}
+     if(cmd==='external'&&!selectedPath)return {view:this.view()}
      const preview=this.recovery.preview(cmd==='external'?selectedPath!:a.file||'',a.password,v.first,cmd==='external')
-     return {view:{...v,preview}}
+     return {view:{...this.view(),preview}}
     }
     if(cmd==='restore'){
      const a=z.strictObject({confirm:z.literal('RESTORE'),password}).parse(input)
@@ -183,6 +210,10 @@ export class Store{
    }else if(!(cmd==='setup'&&v.first)&&(!v.me||cmd==='setup')){
     this.audit('Access denied');throw new Notice('Permission denied. Sign in with an authorized account.')
    }
+   if(cmd==='access'){
+    const a=z.object({old:z.string().min(1).max(128)}).parse(input)
+    this.verify(this.current,a.old)
+   }
    this.db.exec('BEGIN IMMEDIATE')
    switch(cmd){
     case 'setup':{
@@ -196,7 +227,7 @@ export class Store{
      if(a.account&&a.removeAccount)throw new Notice('Choose either replace or remove account.')
      if((a.account||a.removeAccount)&&!a.details)throw new Notice('Missing bank details.')
      if(a.details){
-      const prior=v.profile?.legacyProfile
+      const prior=profile(this.db).legacyProfile
       const accountTail=a.removeAccount?'':a.account?.slice(-4)??prior?.accountTail??''
       if(a.account||a.removeAccount)this.recovery.saveBank(a.account||'')
       writeDetails(this.db,{...a.details,year:prior?.year,accountTail})
@@ -205,14 +236,15 @@ export class Store{
      this.audit('Business profile updated');break
     }
     case 'tax':{const message=postTax(this.db,input);if(message)this.audit(message);break}
-    case 'cash':{const message=(input as {kind?:string})?.kind==='Collection'?collect(this.db,input,v):postCash(this.db,input,false,false,v);if(message)this.audit(message);break}
-    case 'settle':{const message=writeEvent(this.db,input);if(message)this.audit(message);break}
+    case 'cash':{const message=(input as {kind?:string})?.kind==='Collection'?collect(this.db,input,this.view()):postCash(this.db,input,false,false,this.closing(input)?this.view():undefined);if(message)this.audit(message);break}
+    case 'openYear':{const message=openYear(this.db,input,this.now(),()=>this.recovery.save('safety'));if(message)this.audit(message);break}
+    case 'settle':{const message=writeEvent(this.db,input,()=>this.view());if(message)this.audit(message);break}
     case 'billCopy':{
      const c=copySchema.parse(input)
-     if(c.period!==v.profile?.active)throw new Notice('Check financial year.')
+     if(c.period!==profile(this.db).active)throw new Notice('Check financial year.')
      writeCopy(this.db,c);this.audit('Saved local bill copy '+c.ref);break
     }
-    case 'sale':{const message=postSale(this.db,input,this.recovery,v);this.db.prepare('DELETE FROM entry_drafts WHERE request=?').run((input as {request:string}).request);if(message)this.audit(message);break}
+    case 'sale':{const message=postSale(this.db,input,this.recovery,()=>this.view());this.db.prepare('DELETE FROM entry_drafts WHERE request=?').run((input as {request:string}).request);if(message)this.audit(message);break}
     case 'purchase':{const message=postPurchase(this.db,input);this.db.prepare('DELETE FROM entry_drafts WHERE request=?').run((input as {request:string}).request);if(message)this.audit(message);break}
     case 'master':this.audit(writeMaster(this.db,input));break
     case 'party':{
@@ -247,7 +279,6 @@ export class Store{
     }
     case 'access':{
      const a=z.strictObject({old:z.string().min(1).max(128),mode:z.enum(['require','skip'])}).parse(input)
-     this.verify(this.current,a.old)
      if(a.mode==='skip'){
       if(!this.vault?.isEncryptionAvailable()||process.platform!=='win32')throw new Notice('Windows secure storage is unavailable.')
       const digest=this.db.prepare('SELECT digest FROM workspace').get()!.digest
@@ -270,11 +301,21 @@ export class Store{
     default:throw new Notice('Unknown action.')
    }
    this.db.exec('COMMIT')
+   committed=true
    if(cmd==='setup'||cmd==='password')this.recovery.unlock((input as {password:string}).password)
    return {view:this.view()}
   }catch(e){
    try{this.db.exec('ROLLBACK')}catch{}
-   if(!(e instanceof Notice||e instanceof z.ZodError))this.lock()
+   if(e instanceof Notice&&e.cause)this.report(cmd,e.cause)
+   if(!(e instanceof Notice||e instanceof z.ZodError)){
+    this.report(cmd,e)
+    const code=Number((e as {errcode?:number}).errcode)&255
+    // The transaction was rolled back, so a busy or full disk does not need a new sign-in.
+    if(!committed&&before&&(code===5||code===13))
+     return {view:this.view(),error:code===5?'Another program is using the database. Nothing was saved. Close it and try again.':'The disk is full. Nothing was saved. Free some space and try again.'}
+    this.lock()
+    if(committed)return {view:{first:false},error:'Saved, but the screen could not refresh. Sign in again and check the latest entry before repeating it.'}
+   }
    else if(!before&&cmd==='setup')this.lock()
    return {view:this.view(),error:e instanceof Notice?e.message:e instanceof z.ZodError?'Check the highlighted requirements and try again.':'Unable to save. Check local storage and sign in again.'}
   }

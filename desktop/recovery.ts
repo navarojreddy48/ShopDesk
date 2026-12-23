@@ -3,8 +3,9 @@ import {reviews,postTax,taxSchema} from './tax'
 import {cashEntries,postCash,cashSchema} from './cash'
 import {DatabaseSync} from 'node:sqlite'
 import {createHmac,randomUUID,randomBytes,createCipheriv,createDecipheriv,scryptSync,createHash} from 'node:crypto'
+import {gzipSync,gunzipSync} from 'node:zlib'
 import {join} from 'node:path'
-import {mkdirSync,readFileSync,writeFileSync,renameSync,readdirSync,statSync,lstatSync} from 'node:fs'
+import {mkdirSync,readFileSync,writeFileSync,renameSync,readdirSync,statSync,lstatSync,rmSync} from 'node:fs'
 import {z} from 'zod'
 
 import {stockSchema,stock,importStock,Notice} from './inventory'
@@ -12,6 +13,8 @@ import {bookSchema,book,restoreBook} from './parties'
 import {purchaseSchema,purchases,restorePurchases} from './purchases'
 import {salesSchema,sales,restoreSales} from './sales'
 import {eventSchema,entries,restoreEvents} from './settlement'
+import {carrySchema,carries} from './yearBooks'
+import {restoreCarries} from './yearOpening'
 export {Notice}
 export const year=z.number().int().min(1900).max(2199)
 export const business=z.strictObject({address:z.string().trim().max(300),gstin:z.string().trim().toUpperCase().regex(/^([A-Z0-9]{15})?$/),phone:z.string().trim().max(24)})
@@ -110,6 +113,7 @@ const portableDraft=z.strictObject({
 const snapshot=z.strictObject({
  drafts:z.array(portableDraft).optional(),
  copies:z.array(copySchema).optional(),
+ carries:carrySchema.optional(),
  numbering:z.array(z.strictObject({period:year,bases:offsets})).optional(),
  bankAccount:accountNumber.optional(),legacyProfile:legacyProfile.optional(),customerIds:protectedRows.optional(),
  schema:z.union([z.literal(3),z.literal(4),z.literal(5),z.literal(6),z.literal(7),z.literal(8),z.literal(9),z.literal(10),z.literal(11)]),masters:masterSchema.optional(),tax:taxSchema.optional(),cash:cashSchema.optional(),settlements:eventSchema.optional(),sales:salesSchema.optional(),purchases:purchaseSchema.optional(),book:bookSchema.optional(),inventory:stockSchema.optional(),identity:z.string().uuid(),created:z.iso.datetime(),shop:z.string().min(2).max(80),
@@ -119,11 +123,12 @@ const snapshot=z.strictObject({
 type Snapshot=z.infer<typeof snapshot>
 function capture(db:DatabaseSync,customerIds:z.infer<typeof protectedRows>,drafts:z.infer<typeof portableDraft>[],bankAccount?:string){
  const p=db.prepare('SELECT * FROM profile').get()!,w=db.prepare('SELECT * FROM workspace').get()!
- return snapshot.parse({drafts,copies:billCopies(db),numbering:billingRows(db),bankAccount,legacyProfile:legacyDetails(db),customerIds,schema:11,masters:masters(db),tax:reviews(db,true),cash:cashEntries(db,true),settlements:entries(db,true),sales:sales(db,true),purchases:purchases(db,true),book:book(db,true),inventory:stock(db,true),identity:p.identity,created:new Date().toISOString(),shop:w.shop,owner:w.name,
+ return snapshot.parse({carries:carries(db),drafts,copies:billCopies(db),numbering:billingRows(db),bankAccount,legacyProfile:legacyDetails(db),customerIds,schema:11,masters:masters(db),tax:reviews(db,true),cash:cashEntries(db,true),settlements:entries(db,true),sales:sales(db,true),purchases:purchases(db,true),book:book(db,true),inventory:stock(db,true),identity:p.identity,created:new Date().toISOString(),shop:w.shop,owner:w.name,
  business:{address:p.address,gstin:p.gstin,phone:p.phone},active:p.active,
  years:db.prepare('SELECT start FROM years ORDER BY start').all().map(r=>r.start),
  staging:db.prepare('SELECT * FROM staging').all(),events:db.prepare('SELECT time,actor,action FROM audit ORDER BY id').all()})
 }
+export const billingFor=(db:DatabaseSync,period:number)=>billingRows(db).find(row=>row.period===period)?.bases
 export function profile(db:DatabaseSync){
  const p=db.prepare('SELECT address,gstin,phone,active FROM profile').get() as {address:string,gstin:string,phone:string,active:number|null}
  const years=db.prepare('SELECT start FROM years ORDER BY start DESC').all().map(r=>Number(r.start))
@@ -133,30 +138,52 @@ export function profile(db:DatabaseSync){
 }
 const pattern=/^\d{13}-(manual|hourly|safety)-[a-f0-9-]{36}\.shopdesk$/
 const derive=(pass:string,id:string)=>scryptSync(pass,'ShopDesk-v3:'+id,32,{N:32768,r:8,p:2,maxmem:64*1024*1024})
+const maxFile=64*1024*1024,maxContent=400*1024*1024
 function seal(data:Snapshot,key:Buffer){
  const iv=randomBytes(12),id=Buffer.from(data.identity)
  const c=createCipheriv('aes-256-gcm',key,iv)
  c.setAAD(id)
- const payload=Buffer.concat([c.update(JSON.stringify(data),'utf8'),c.final()])
+ const payload=Buffer.concat([c.update(gzipSync(JSON.stringify(data))),c.final()])
  return Buffer.concat([id,iv,c.getAuthTag(),payload])
 }
 function open(bytes:Buffer,key:Buffer){
  const d=createDecipheriv('aes-256-gcm',key,bytes.subarray(36,48))
  d.setAAD(bytes.subarray(0,36));d.setAuthTag(bytes.subarray(48,64))
- const data=snapshot.parse(JSON.parse(Buffer.concat([d.update(bytes.subarray(64)),d.final()]).toString()))
+ const plain=Buffer.concat([d.update(bytes.subarray(64)),d.final()])
+ // Snapshots made before compression start with a JSON brace.
+ const data=snapshot.parse(JSON.parse((plain[0]===0x1f&&plain[1]===0x8b?gunzipSync(plain,{maxOutputLength:maxContent}):plain).toString()))
  if(data.identity!==bytes.subarray(0,36).toString())throw Error()
  return data
 }
+// Keep every hourly copy for two days, then the last of each day for 90 days and the last of each month.
+// Manual and safety copies are never removed.
+export function expiredCopies(files:string[],now=Date.now()){
+ const kept=new Set<string>(),day=86400000,expired:string[]=[]
+ for(const file of files.filter(f=>pattern.test(f)&&f.split('-')[1]==='hourly').sort().reverse()){
+  const time=Number(file.slice(0,13)),age=now-time
+  if(age<2*day)continue
+  const at=new Date(time),month=at.getFullYear()+'/'+at.getMonth()
+  const slot=age<90*day?month+'/'+at.getDate():month
+  if(kept.has(slot))expired.push(file)
+  else kept.add(slot)
+ }
+ return expired
+}
 export class Recovery{
  private key?:Buffer
+ private skipped=0
  private pending?:Snapshot
  private last=0
  constructor(private db:DatabaseSync,readonly folder:string,private vault?:Pick<typeof import('electron').safeStorage,'isEncryptionAvailable'|'encryptString'|'decryptString'>){}
  private snapshot(){
-  const drafts=this.db.prepare('SELECT * FROM entry_drafts ORDER BY rowid').all().map(row=>{
-   if(!this.vault?.isEncryptionAvailable())throw new Notice('Cannot unlock saved drafts. Check Windows encryption before backing up.')
-   return portableDraft.parse({scope:row.scope,request:row.request,data:this.vault.decryptString(Buffer.from(row.payload as Uint8Array))})
+  const rows=this.db.prepare('SELECT * FROM entry_drafts ORDER BY rowid').all()
+  if(rows.length&&!this.vault?.isEncryptionAvailable())throw new Notice('Cannot unlock saved drafts. Check Windows encryption before backing up.')
+  // Drafts are bound to one Windows profile. An unreadable draft must never block a copy of the posted records.
+  const drafts=rows.flatMap(row=>{
+   try{return [portableDraft.parse({scope:row.scope,request:row.request,data:this.vault!.decryptString(Buffer.from(row.payload as Uint8Array))})]}
+   catch{return []}
   })
+  this.skipped=rows.length-drafts.length
   return capture(this.db,this.privateRows(),drafts,this.readBank()||undefined)
  }
  // Replay the same validation as a real restore, on an isolated empty database.
@@ -167,12 +194,13 @@ export class Recovery{
   target.pending=s
   try{
    target.restore(true,'verification',randomUUID())
-  }catch{throw new Notice('Transaction replay failed. Check bill totals, stock links, opening revisions and payments before continuing.')}
+  }catch(error){throw new Notice('Transaction replay failed. Check bill totals, stock links, opening revisions and payments before continuing.',{cause:(error as Error).cause??error})}
   for(const query of [
    'SELECT number,period,series,seq,party,request,due FROM sales ORDER BY number',
    'SELECT number,invoice,revision,request FROM sale_events ORDER BY number',
    'SELECT * FROM sale_moves ORDER BY movement',
-   'SELECT * FROM event_moves ORDER BY movement'
+   'SELECT * FROM event_moves ORDER BY movement',
+   'SELECT * FROM year_carry ORDER BY period,revision'
   ]){
    if(JSON.stringify(this.db.prepare(query).all())!==JSON.stringify(target.db.prepare(query).all()))
     throw new Notice('Transaction mismatch in '+query.split(' FROM ')[1].split(' ')[0]+'. Check invoice and stock records.')
@@ -252,7 +280,13 @@ export class Recovery{
  due(now=Date.now()){
   if(!this.key||now-this.last<3600000)return
   this.last=now
-  try{this.save('hourly')}catch{this.last=now-3300000}
+  try{this.save('hourly')}catch(error){this.last=now-3300000;throw error}
+ }
+ private prune(){
+  try{
+   for(const file of expiredCopies(this.list()))rmSync(join(this.folder,file))
+   for(const file of readdirSync(this.folder))if(/^\d{13}-.*\.shopdesk\.partial$/.test(file))rmSync(join(this.folder,file))
+  }catch{/* A locked old copy is retried after the next backup. */}
  }
  save(kind:'manual'|'hourly'|'safety'){
   if(!this.key)throw new Notice('Sign in first.')
@@ -262,19 +296,20 @@ export class Recovery{
    mkdirSync(this.folder,{recursive:true})
    const file=join(this.folder,Date.now()+'-'+kind+'-'+randomUUID()+'.shopdesk')
    const bytes=seal(s,this.key)
-   if(bytes.length>64*1024*1024)throw Error()
+   if(bytes.length>maxFile)throw new Notice('Backup failed. Records exceed the snapshot size limit. Close ShopDesk and copy its data folder to another drive.')
    writeFileSync(file+'.partial',bytes,{flag:'wx',flush:true})
    open(readFileSync(file+'.partial'),this.key)
    renameSync(file+'.partial',file)
-   this.log(kind,'Verified')
-  }catch(error){this.log(kind,'Failed');if(error instanceof Notice)throw error;throw new Notice('Backup failed. Check available disk space and folder permissions.')}
+   this.log(kind,this.skipped?'Verified · '+this.skipped+' unreadable drafts skipped':'Verified')
+   if(kind==='hourly')this.prune()
+  }catch(error){this.log(kind,'Failed');if(error instanceof Notice)throw error;throw new Notice('Backup failed. Check available disk space and folder permissions.',{cause:error})}
  }
  preview(file:string,password:string,fresh:boolean,external=false){
   this.cancel()
   try{
    if(!external&&!pattern.test(file))throw Error()
    const path=external?file:join(this.folder,file)
-   if(!path.endsWith('.shopdesk')||lstatSync(path).isSymbolicLink()||statSync(path).size>64*1024*1024)throw Error()
+   if(!path.endsWith('.shopdesk')||lstatSync(path).isSymbolicLink()||statSync(path).size>maxFile)throw Error()
    const b=readFileSync(path)
    const id=z.string().uuid().parse(b.subarray(0,36).toString())
    const k=derive(password,id)
@@ -316,7 +351,7 @@ export class Recovery{
     const event=db.prepare('INSERT INTO audit(time,actor,action) VALUES(?,?,?)')
     for(const e of s.events)event.run(e.time,e.actor,e.action)
    }else db.prepare('UPDATE workspace SET shop=? WHERE id=1').run(s.shop)
-   db.exec('DELETE FROM entry_drafts; DELETE FROM customer_secrets; DELETE FROM master_details; DELETE FROM master_records; DELETE FROM tax_reviews; DELETE FROM cash_entries; DELETE FROM event_moves; DELETE FROM sale_events; DELETE FROM sale_moves; DELETE FROM sales; DELETE FROM purchase_lines; DELETE FROM purchase_docs; DELETE FROM openings; DELETE FROM parties; DELETE FROM moves; DELETE FROM lots; DELETE FROM products; UPDATE profile SET active=NULL; DELETE FROM years')
+   db.exec('DELETE FROM year_carry; DELETE FROM entry_drafts; DELETE FROM customer_secrets; DELETE FROM master_details; DELETE FROM master_records; DELETE FROM tax_reviews; DELETE FROM cash_entries; DELETE FROM event_moves; DELETE FROM sale_events; DELETE FROM sale_moves; DELETE FROM sales; DELETE FROM purchase_lines; DELETE FROM purchase_docs; DELETE FROM openings; DELETE FROM parties; DELETE FROM moves; DELETE FROM lots; DELETE FROM products; UPDATE profile SET active=NULL; DELETE FROM years')
    for(const row of s.drafts||[]){
     if(!this.vault?.isEncryptionAvailable()||!s.years.some(y=>row.scope.startsWith(y+'/')))throw Error('Draft unavailable')
     const blob=this.vault.encryptString(row.data)
@@ -326,7 +361,7 @@ export class Recovery{
    for(const y of s.years)db.prepare('INSERT INTO years VALUES(?)').run(y)
    db.prepare('UPDATE profile SET identity=?,address=?,gstin=?,phone=?,active=?').run(s.identity,s.business.address,s.business.gstin,s.business.phone,s.active)
    stage(db,s.staging)
-   if(s.inventory)importStock(db,s.inventory,new Set(s.sales?.filter(x=>x.draft.allowShortage).flatMap(x=>x.details.map(l=>l.movement))))
+   if(s.inventory)importStock(db,s.inventory,new Set([...(s.sales||[]).filter(x=>x.draft.allowShortage).flatMap(x=>x.details.map(l=>l.movement)),...(s.carries||[]).flatMap(c=>c.lots.map(l=>l.movement))]))
    if(s.numbering){
     if(billingRows(db).length)db.exec('DELETE FROM billing_start')
     for(const row of s.numbering)saveBases(db,row.period,row.bases)
@@ -346,16 +381,17 @@ export class Recovery{
    if(s.settlements)restoreEvents(db,s.settlements)
    for(const a of s.cash||[])postCash(db,a,true)
    for(const a of s.tax||[])postTax(db,a,true)
+   restoreCarries(db,s.carries||[])
    if(s.masters)restoreMasters(db,s.masters)
    integrity(db)
    this.log('Restore','Completed')
    db.prepare('INSERT INTO audit(actor,action) VALUES(?,?)').run(s.owner,'Recovered snapshot '+s.created)
    db.exec('COMMIT')
    return s.owner
-  }catch{
+  }catch(error){
    try{db.exec('ROLLBACK')}catch{}
    this.log('Restore','Failed')
-   throw new Notice('Restore failed. The previous data was retained.')
+   throw new Notice('Restore failed. The previous data was retained.',{cause:error})
   }
  }
 }

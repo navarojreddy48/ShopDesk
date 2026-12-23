@@ -42,7 +42,7 @@ export function Legacy({year}:{year:number}){
  <label>Original table<select name="legacyTable" value={q.table} onChange={e=>{type('');change({table:e.target.value,search:'',mode:'Active'})}}>{tables.map(t=><option key={t.name} value={t.name}>{titles[t.name]?titles[t.name]+' / ':''}{t.name} ({t.records})</option>)}</select></label>
  <label>Record marker<select name="legacyMarker" value={q.mode} onChange={e=>change({mode:e.target.value})}>{['Active','Deleted','All'].map(m=><option key={m}>{m}</option>)}</select></label>
  </div>
- <div className="actions">{['ITEM','BATCH','MASTER','PARTY','SALES1','SALES2','TRANS'].filter(k=>tables.some(t=>t.name===k)).map(k=><button className={q.table===k?'':'secondary'} key={k} onClick={()=>{type('');change({table:k,mode:'Active',search:''})}}>{titles[k]} DBF</button>)}</div>
+ <div className="actions tabs" role="group" aria-label="Common tables">{['ITEM','BATCH','MASTER','PARTY','SALES1','SALES2','TRANS'].filter(k=>tables.some(t=>t.name===k)).map(k=><button aria-pressed={q.table===k} className={q.table===k?'':'secondary'} key={k} onClick={()=>{type('');change({table:k,mode:'Active',search:''})}}>{titles[k]} DBF</button>)}</div>
  <p>{selected.records-selected.deleted} active · {selected.deleted} marked deleted. Hidden fields include identity numbers, bank account numbers and credentials.</p></article>
  {!data.fields.length?<article>System table preserved. Contents hidden.</article>:detail?<article>
  <button className="secondary" onClick={()=>open(undefined)}>Back to results</button>
@@ -51,9 +51,9 @@ export function Legacy({year}:{year:number}){
  <form className="actions" onSubmit={e=>{e.preventDefault();change({search:text})}}>
  <input aria-label="Search original records" name="originalSearch" placeholder="Name, code, invoice, batch or row" value={text} maxLength={120} onChange={e=>type(e.target.value)}/>
  <button>Search records</button><button type="button" className="secondary" onClick={()=>{type('');change({search:''})}}>Clear</button></form>
- <div className="actions"><button disabled={!q.page} onClick={()=>change({page:q.page-1})}>Previous</button>
+ <div className="actions"><button className="secondary" disabled={!q.page} onClick={()=>change({page:q.page-1})}>Previous page</button>
  <b>{data.matches?q.page*40+1:0}–{q.page*40+data.rows.length} of {data.matches}</b>
- <button disabled={(q.page+1)*40>=data.matches} onClick={()=>change({page:q.page+1})}>Next page</button></div>
+ <button className="secondary" disabled={(q.page+1)*40>=data.matches} onClick={()=>change({page:q.page+1})}>Next page</button></div>
  <div className="stocktable"><table><thead><tr><th>Row</th>{shown.map(k=><th key={k}>{k}</th>)}<th>Details</th></tr></thead>
  <tbody>{data.rows.map(r=><tr key={r[0]}><td>{r[0]} {r[1]==='Deleted'?'(Deleted)':''}</td>{shown.map(k=><td key={k}>{r[data.fields.indexOf(k)]}</td>)}<td><button className="secondary" onClick={()=>open(r)}>View row</button></td></tr>)}</tbody></table></div>
  </article>}</div>
