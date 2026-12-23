@@ -1,0 +1,23 @@
+node_modules/
+build/
+dist/
+*.sqlite*
+*.log
+.env*
+
+legacy-data/
+*.partial
+
+# Local exports, backups and billing records
+*.zip
+*.csv
+*.db
+*.dbf
+*.bak
+*.xlsx
+*.pdf
+*.pem
+*.key
+*.pfx
+*.p12
+.npmrc

@@ -1,0 +1,361 @@
+import {masters,masterSchema,restoreMasters} from './master'
+import {reviews,postTax,taxSchema} from './tax'
+import {cashEntries,postCash,cashSchema} from './cash'
+import {DatabaseSync} from 'node:sqlite'
+import {createHmac,randomUUID,randomBytes,createCipheriv,createDecipheriv,scryptSync,createHash} from 'node:crypto'
+import {join} from 'node:path'
+import {mkdirSync,readFileSync,writeFileSync,renameSync,readdirSync,statSync,lstatSync} from 'node:fs'
+import {z} from 'zod'
+
+import {stockSchema,stock,importStock,Notice} from './inventory'
+import {bookSchema,book,restoreBook} from './parties'
+import {purchaseSchema,purchases,restorePurchases} from './purchases'
+import {salesSchema,sales,restoreSales} from './sales'
+import {eventSchema,entries,restoreEvents} from './settlement'
+export {Notice}
+export const year=z.number().int().min(1900).max(2199)
+export const business=z.strictObject({address:z.string().trim().max(300),gstin:z.string().trim().toUpperCase().regex(/^([A-Z0-9]{15})?$/),phone:z.string().trim().max(24)})
+export function upgrade(db:DatabaseSync){
+ db.exec('BEGIN IMMEDIATE')
+ try{
+ db.exec(`
+ CREATE TABLE profile(id INTEGER PRIMARY KEY CHECK(id=1),identity TEXT NOT NULL UNIQUE,address TEXT NOT NULL DEFAULT '',gstin TEXT NOT NULL DEFAULT '',phone TEXT NOT NULL DEFAULT '',active INTEGER REFERENCES years(start));
+ CREATE TABLE years(start INTEGER PRIMARY KEY CHECK(start BETWEEN 1900 AND 2199));
+ CREATE TABLE staging(file TEXT PRIMARY KEY,records INTEGER NOT NULL CHECK(records>=0),deleted INTEGER NOT NULL CHECK(deleted BETWEEN 0 AND records),digest TEXT NOT NULL);
+ CREATE TABLE recovery(id INTEGER PRIMARY KEY,created TEXT NOT NULL,kind TEXT NOT NULL,result TEXT NOT NULL);
+ PRAGMA user_version=3;`)
+ db.prepare('INSERT INTO profile(id,identity) VALUES(1,?)').run(randomUUID())
+ db.exec('COMMIT')
+ }catch(e){db.exec('ROLLBACK');throw e}
+}
+export function integrity(db:DatabaseSync){
+ if(db.prepare('PRAGMA integrity_check').get()?.integrity_check!=='ok'||db.prepare('PRAGMA foreign_key_check').get())throw new Notice('Database integrity check failed. Stop editing and keep existing backups.')
+}
+const fileName=z.string().regex(/^[A-Z0-9_-]{1,48}\.DBF$/)
+const manifest=z.array(z.strictObject({file:fileName,records:z.number().int().nonnegative(),deleted:z.number().int().nonnegative(),digest:z.string().regex(/^[a-f0-9]{64}$/)}).refine(r=>r.deleted<=r.records)).max(500)
+export function inspectTable(file:string,b:Buffer){
+  if(b.length<33)throw new Notice('Incomplete DBF header.')
+  const records=b.readUInt32LE(4),h=b.readUInt16LE(8),w=b.readUInt16LE(10)
+  if(![3,48].includes(b[0])||h<33||w<1||h+records*w>b.length)throw new Notice('Unsupported or truncated DBF table.')
+  let deleted=0
+  for(let j=h;j<h+records*w;j+=w){
+   if(b[j]===42)deleted++
+   else if(b[j]!==32)throw new Notice('Invalid DBF row marker.')
+  }
+  return {file:file.toUpperCase(),records,deleted,digest:createHash('sha256').update(b).digest('hex')}
+}
+export function inspectFolder(dir:string){
+ const rows=[]
+ for(const file of readdirSync(dir).filter(n=>/\.dbf$/i.test(n))){
+  const path=join(dir,file),stat=lstatSync(path)
+  if(!stat.isFile()||stat.isSymbolicLink()||stat.size>64*1024*1024||rows.length>=500)throw new Notice('Choose a single year folder of ordinary DBF files.')
+  const b=readFileSync(path)
+  rows.push(inspectTable(file,b))
+ }
+ if(!rows.length)throw new Notice('Choose an extracted financial-year folder containing DBF files.')
+ return manifest.parse(rows)
+}
+function stage(db:DatabaseSync,rows:z.infer<typeof manifest>){
+ db.exec('DELETE FROM staging')
+ const put=db.prepare('INSERT INTO staging VALUES(?,?,?,?)')
+ for(const r of rows)put.run(r.file,r.records,r.deleted,r.digest)
+}
+export function scan(db:DatabaseSync,dir:string){stage(db,inspectFolder(dir))}
+const info=z.string().max(120)
+const legacyProfile=z.strictObject({year:year.optional(),alternate:info,fertilizer:info,wholesale:info,pesticide:info,seed:info,cotton:info,bank:info,branch:info,accountTail:z.string().max(4),ifsc:info})
+const accountNumber=z.string().regex(/^[0-9]{4,34}$/)
+export const businessForm=business.extend({shop:z.string().trim().min(2).max(80).optional(),
+ details:legacyProfile.omit({year:true,accountTail:true}).optional(),account:accountNumber.optional(),removeAccount:z.boolean().optional()})
+function legacyDetails(db:DatabaseSync){
+ if(!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='business_extra'").get())return
+ const row=db.prepare('SELECT data FROM business_extra WHERE id=1').get()
+ return row?legacyProfile.parse(JSON.parse(String(row.data))):undefined
+}
+export function writeDetails(db:DatabaseSync,data?:z.infer<typeof legacyProfile>){
+ db.exec('CREATE TABLE IF NOT EXISTS business_extra(id INTEGER PRIMARY KEY CHECK(id=1),data TEXT NOT NULL) STRICT')
+ if(data)db.prepare('INSERT OR REPLACE INTO business_extra VALUES(1,?)').run(JSON.stringify(legacyProfile.parse(data)))
+ else db.exec('DELETE FROM business_extra')
+}
+const protectedRows=z.array(z.strictObject({party:z.number().int().positive(),value:z.string().regex(/^[2-9]\d{11}$/)}))
+const offsets=z.record(z.string().regex(/^[FPSO][RW]$/),z.number().int().min(0).max(999999999))
+function billingRows(db:DatabaseSync){
+ if(!db.prepare("SELECT 1 FROM sqlite_master WHERE name='billing_start'").get())return []
+ return db.prepare('SELECT period,data FROM billing_start').all().map(row=>({period:Number(row.period),bases:offsets.parse(JSON.parse(String(row.data)))}))
+}
+export function saveBases(db:DatabaseSync,period:number,bases:Record<string,number>){
+ db.exec('CREATE TABLE IF NOT EXISTS billing_start(period INTEGER PRIMARY KEY,data TEXT NOT NULL) STRICT')
+ db.prepare('INSERT INTO billing_start VALUES(?,?)').run(period,JSON.stringify(offsets.parse(bases)))
+}
+export const copySchema=z.strictObject({
+ period:year,id:z.string().regex(/^original-\d+$/),ref:z.string().max(180).regex(/^(?:[FPSO]R\/\d+|(?:PV|DR)\/.*\/.+)$/),
+ date:z.iso.date(),party:z.string().trim().min(1).max(400),
+ lines:z.array(z.strictObject({item:z.string().trim().min(1).max(600),qty:z.string().regex(/^\d{1,10}(\.\d{1,3})?$/),rate:z.string().regex(/^\d{1,10}(\.\d{1,4})?$/),amount:z.string().regex(/^\d{1,12}(\.\d{1,2})?$/)})).min(1).max(500)
+}).refine(c=>c.date>=c.period+'-04-01'&&c.date<=(c.period+1)+'-03-31')
+export type BillCopy=z.infer<typeof copySchema>
+export function billCopies(db:DatabaseSync):BillCopy[]{
+ return db.prepare('SELECT data FROM bill_copies').all().map(r=>copySchema.parse(JSON.parse(String(r.data))))
+}
+export function writeCopy(db:DatabaseSync,c:BillCopy){
+ db.prepare('INSERT OR REPLACE INTO bill_copies VALUES(?,?,?,?)').run(c.period,c.id,c.ref,JSON.stringify(c))
+}
+const portableDraft=z.strictObject({
+ scope:z.string().max(256),request:z.string().min(1).max(100),data:z.string().max(2000000)
+}).refine(row=>{
+ try{
+  const value=JSON.parse(row.data)
+  return value.request===row.request&&typeof value.time==='string'&&value.values!=null&&typeof value.values==='object'&&
+   (value.held===undefined||typeof value.held==='boolean')
+ }catch{return false}
+})
+const snapshot=z.strictObject({
+ drafts:z.array(portableDraft).optional(),
+ copies:z.array(copySchema).optional(),
+ numbering:z.array(z.strictObject({period:year,bases:offsets})).optional(),
+ bankAccount:accountNumber.optional(),legacyProfile:legacyProfile.optional(),customerIds:protectedRows.optional(),
+ schema:z.union([z.literal(3),z.literal(4),z.literal(5),z.literal(6),z.literal(7),z.literal(8),z.literal(9),z.literal(10),z.literal(11)]),masters:masterSchema.optional(),tax:taxSchema.optional(),cash:cashSchema.optional(),settlements:eventSchema.optional(),sales:salesSchema.optional(),purchases:purchaseSchema.optional(),book:bookSchema.optional(),inventory:stockSchema.optional(),identity:z.string().uuid(),created:z.iso.datetime(),shop:z.string().min(2).max(80),
+ owner:z.string().regex(/^[a-z0-9._-]{3,40}$/),business,years:z.array(year).max(300),active:year.nullable(),staging:manifest,
+ events:z.array(z.object({time:z.string(),actor:z.string(),action:z.string()}))
+}).refine(s=>s.active===null||s.years.includes(s.active)).refine(s=>s.schema===3?!s.inventory:!!s.inventory).refine(s=>s.schema>=5?!!s.book:!s.book).refine(s=>s.schema>=6?!!s.purchases:!s.purchases).refine(s=>s.schema>=7?!!s.sales:!s.sales).refine(s=>s.schema>=8?!!s.settlements:!s.settlements).refine(s=>s.schema>=9?!!s.cash:!s.cash).refine(s=>s.schema>=10?!!s.tax:!s.tax).refine(s=>s.schema===11?!!s.masters:!s.masters)
+type Snapshot=z.infer<typeof snapshot>
+function capture(db:DatabaseSync,customerIds:z.infer<typeof protectedRows>,drafts:z.infer<typeof portableDraft>[],bankAccount?:string){
+ const p=db.prepare('SELECT * FROM profile').get()!,w=db.prepare('SELECT * FROM workspace').get()!
+ return snapshot.parse({drafts,copies:billCopies(db),numbering:billingRows(db),bankAccount,legacyProfile:legacyDetails(db),customerIds,schema:11,masters:masters(db),tax:reviews(db,true),cash:cashEntries(db,true),settlements:entries(db,true),sales:sales(db,true),purchases:purchases(db,true),book:book(db,true),inventory:stock(db,true),identity:p.identity,created:new Date().toISOString(),shop:w.shop,owner:w.name,
+ business:{address:p.address,gstin:p.gstin,phone:p.phone},active:p.active,
+ years:db.prepare('SELECT start FROM years ORDER BY start').all().map(r=>r.start),
+ staging:db.prepare('SELECT * FROM staging').all(),events:db.prepare('SELECT time,actor,action FROM audit ORDER BY id').all()})
+}
+export function profile(db:DatabaseSync){
+ const p=db.prepare('SELECT address,gstin,phone,active FROM profile').get() as {address:string,gstin:string,phone:string,active:number|null}
+ const years=db.prepare('SELECT start FROM years ORDER BY start DESC').all().map(r=>Number(r.start))
+ const stats=db.prepare('SELECT count(*) AS files,coalesce(sum(records-deleted),0) AS records,coalesce(sum(deleted),0) AS deleted FROM staging').get() as {files:number,records:number,deleted:number}
+ const log=db.prepare('SELECT created,kind,result FROM recovery ORDER BY id DESC LIMIT 10').all() as {created:string,kind:string,result:string}[]
+ return {...p,billing:billingRows(db).find(row=>row.period===p.active)?.bases,legacyProfile:legacyDetails(db),years,stats:{...stats},log}
+}
+const pattern=/^\d{13}-(manual|hourly|safety)-[a-f0-9-]{36}\.shopdesk$/
+const derive=(pass:string,id:string)=>scryptSync(pass,'ShopDesk-v3:'+id,32,{N:32768,r:8,p:2,maxmem:64*1024*1024})
+function seal(data:Snapshot,key:Buffer){
+ const iv=randomBytes(12),id=Buffer.from(data.identity)
+ const c=createCipheriv('aes-256-gcm',key,iv)
+ c.setAAD(id)
+ const payload=Buffer.concat([c.update(JSON.stringify(data),'utf8'),c.final()])
+ return Buffer.concat([id,iv,c.getAuthTag(),payload])
+}
+function open(bytes:Buffer,key:Buffer){
+ const d=createDecipheriv('aes-256-gcm',key,bytes.subarray(36,48))
+ d.setAAD(bytes.subarray(0,36));d.setAuthTag(bytes.subarray(48,64))
+ const data=snapshot.parse(JSON.parse(Buffer.concat([d.update(bytes.subarray(64)),d.final()]).toString()))
+ if(data.identity!==bytes.subarray(0,36).toString())throw Error()
+ return data
+}
+export class Recovery{
+ private key?:Buffer
+ private pending?:Snapshot
+ private last=0
+ constructor(private db:DatabaseSync,readonly folder:string,private vault?:Pick<typeof import('electron').safeStorage,'isEncryptionAvailable'|'encryptString'|'decryptString'>){}
+ private snapshot(){
+  const drafts=this.db.prepare('SELECT * FROM entry_drafts ORDER BY rowid').all().map(row=>{
+   if(!this.vault?.isEncryptionAvailable())throw new Notice('Cannot unlock saved drafts. Check Windows encryption before backing up.')
+   return portableDraft.parse({scope:row.scope,request:row.request,data:this.vault.decryptString(Buffer.from(row.payload as Uint8Array))})
+  })
+  return capture(this.db,this.privateRows(),drafts,this.readBank()||undefined)
+ }
+ // Replay the same validation as a real restore, on an isolated empty database.
+ verifyTransactions(target:Recovery){
+  integrity(this.db)
+  if(target===this||target.db.prepare('SELECT 1 FROM workspace').get())throw new Notice('An empty verification database is required.')
+  const s=this.snapshot()
+  target.pending=s
+  try{
+   target.restore(true,'verification',randomUUID())
+  }catch{throw new Notice('Transaction replay failed. Check bill totals, stock links, opening revisions and payments before continuing.')}
+  for(const query of [
+   'SELECT number,period,series,seq,party,request,due FROM sales ORDER BY number',
+   'SELECT number,invoice,revision,request FROM sale_events ORDER BY number',
+   'SELECT * FROM sale_moves ORDER BY movement',
+   'SELECT * FROM event_moves ORDER BY movement'
+  ]){
+   if(JSON.stringify(this.db.prepare(query).all())!==JSON.stringify(target.db.prepare(query).all()))
+    throw new Notice('Transaction mismatch in '+query.split(' FROM ')[1].split(' ')[0]+'. Check invoice and stock records.')
+  }
+  return (s.sales?.length||0)+' sales, '+(s.purchases?.docs.length||0)+' purchase documents, '+(s.settlements?.length||0)+' follow-up entries, '+(s.cash?.length||0)+' cash entries and '+(s.book?.entries.length||0)+' opening revisions'
+ }
+ private idKey(key=this.key,bank=false){
+  if(!key)throw new Notice('Sign in first.')
+  return createHmac('sha256',key).update(bank?'ShopDesk/business-account/v1':'ShopDesk/customer-id/v1').digest()
+ }
+ readId(party:number){
+  return this.openSecret(party)
+ }
+ readBank(){return this.openSecret('bank')}
+ private openSecret(party:number|'bank'){
+  const row=party==='bank'?this.db.prepare('SELECT sealed FROM business_secret WHERE id=1').get():this.db.prepare('SELECT sealed FROM customer_secrets WHERE party=?').get(party)
+  if(!row)return ''
+  const data=Buffer.from(row.sealed as Uint8Array),key=this.idKey(this.key,party==='bank')
+  try{
+   const cipher=createDecipheriv('aes-256-gcm',key,data.subarray(0,12))
+   cipher.setAAD(Buffer.from(String(party)))
+   cipher.setAuthTag(data.subarray(12,28))
+   return Buffer.concat([cipher.update(data.subarray(28)),cipher.final()]).toString()
+  }catch{throw new Notice('Unable to unlock customer details.')}finally{key.fill(0)}
+ }
+ private privateRows(){
+  return this.db.prepare('SELECT party FROM customer_secrets').all().map(r=>({party:Number(r.party),value:this.readId(Number(r.party))}))
+ }
+ storeId(party:number,value:string,root=this.key){
+  this.sealSecret(party,value,root)
+ }
+ saveBank(value:string,root=this.key){
+  if(!value){this.db.exec('DELETE FROM business_secret');return}
+  this.sealSecret('bank',accountNumber.parse(value),root)
+ }
+ private sealSecret(party:number|'bank',value:string,root=this.key){
+  const key=this.idKey(root,party==='bank'),iv=randomBytes(12)
+  try{
+   const cipher=createCipheriv('aes-256-gcm',key,iv)
+   cipher.setAAD(Buffer.from(String(party)))
+   const data=Buffer.concat([cipher.update(value),cipher.final()])
+   const sealed=Buffer.concat([iv,cipher.getAuthTag(),data])
+   if(party==='bank')this.db.prepare('INSERT OR REPLACE INTO business_secret VALUES(1,?)').run(sealed)
+   else this.db.prepare('INSERT INTO customer_secrets VALUES(?,?)').run(party,sealed)
+  }finally{key.fill(0)}
+ }
+ rotateIds(password:string){
+  const rows=this.privateRows(),bank=this.readBank()
+  if(!rows.length&&!bank)return
+  const root=derive(password,this.identity())
+  try{
+   this.db.exec('DELETE FROM customer_secrets')
+   if(bank)this.saveBank(bank,root)
+   for(const row of rows)this.storeId(row.party,row.value,root)
+  }finally{root.fill(0)}
+ }
+ private identity(){return String(this.db.prepare('SELECT identity FROM profile').get()!.identity)}
+ localKey(){
+  if(!this.key)throw new Notice('Sign in first.')
+  return this.key.toString('base64')
+ }
+ resume(key:string){
+  const root=Buffer.from(key,'base64')
+  if(root.length!==32)throw new Error('Invalid local key')
+  this.clear();this.key=root
+ }
+ unlock(password:string){this.clear();this.key=derive(password,this.identity())}
+ clear(){this.key?.fill(0);this.key=undefined;this.pending=undefined}
+ cancel(){this.pending=undefined}
+ list(){
+  try{return readdirSync(this.folder).filter(f=>pattern.test(f)).sort().reverse()}
+  catch{return []}
+ }
+ private log(kind:string,result:string){
+  this.db.prepare('INSERT INTO recovery(created,kind,result) VALUES(?,?,?)').run(new Date().toISOString(),kind,result)
+ }
+ due(now=Date.now()){
+  if(!this.key||now-this.last<3600000)return
+  this.last=now
+  try{this.save('hourly')}catch{this.last=now-3300000}
+ }
+ save(kind:'manual'|'hourly'|'safety'){
+  if(!this.key)throw new Notice('Sign in first.')
+  try{
+   integrity(this.db)
+   const s=this.snapshot()
+   mkdirSync(this.folder,{recursive:true})
+   const file=join(this.folder,Date.now()+'-'+kind+'-'+randomUUID()+'.shopdesk')
+   const bytes=seal(s,this.key)
+   if(bytes.length>64*1024*1024)throw Error()
+   writeFileSync(file+'.partial',bytes,{flag:'wx',flush:true})
+   open(readFileSync(file+'.partial'),this.key)
+   renameSync(file+'.partial',file)
+   this.log(kind,'Verified')
+  }catch(error){this.log(kind,'Failed');if(error instanceof Notice)throw error;throw new Notice('Backup failed. Check available disk space and folder permissions.')}
+ }
+ preview(file:string,password:string,fresh:boolean,external=false){
+  this.cancel()
+  try{
+   if(!external&&!pattern.test(file))throw Error()
+   const path=external?file:join(this.folder,file)
+   if(!path.endsWith('.shopdesk')||lstatSync(path).isSymbolicLink()||statSync(path).size>64*1024*1024)throw Error()
+   const b=readFileSync(path)
+   const id=z.string().uuid().parse(b.subarray(0,36).toString())
+   const k=derive(password,id)
+   try{
+    const s=open(b,k)
+    if(!fresh&&s.identity!==this.identity())throw new Notice('This backup belongs to another workspace.')
+    if(!fresh&&!s.inventory&&this.db.prepare('SELECT 1 FROM products').get())throw new Notice('This older snapshot lacks inventory. Recover it only in an empty workspace.')
+    if(!fresh&&!s.book&&this.db.prepare('SELECT 1 FROM parties').get())throw new Notice('This older backup lacks contacts and opening balances. Recover it in an empty workspace.')
+    if(!fresh&&!s.purchases&&this.db.prepare('SELECT 1 FROM purchase_docs').get())throw new Notice('This older snapshot lacks purchase records.')
+    if(!fresh&&!s.sales&&this.db.prepare('SELECT 1 FROM sales').get())throw new Notice('This backup lacks sales records.')
+    if(!fresh&&!s.masters&&this.db.prepare('SELECT 1 FROM master_records UNION ALL SELECT 1 FROM master_details LIMIT 1').get())throw new Notice('This backup lacks master records.')
+    if(!fresh&&!s.tax&&this.db.prepare('SELECT 1 FROM tax_reviews').get())throw new Notice('This backup lacks purchase tax reviews.')
+    if(!fresh&&!s.cash&&this.db.prepare('SELECT 1 FROM cash_entries').get())throw new Notice('This backup lacks cash records.')
+    if(!fresh&&!s.settlements&&this.db.prepare('SELECT 1 FROM sale_events').get())throw new Notice('This backup lacks returns and payments.')
+    this.pending=s
+    return {drafts:s.drafts?.length,held:s.drafts?.filter(x=>JSON.parse(x.data).held).length,shop:s.shop,created:s.created,years:s.years.length,files:s.staging.length,products:s.inventory?.products.length||0,movements:s.inventory?.moves.length||0,contacts:s.book?.people.length||0,openings:s.book?.entries.length||0,purchases:s.purchases?.docs.length||0,sales:s.sales?.length||0,masters:(s.masters?.records.length||0)+(s.masters?.details.length||0),tax:s.tax?.length||0,cash:s.cash?.length||0,settlements:s.settlements?.length||0}
+   }finally{k.fill(0)}
+  }catch(e){this.log('Verify','Rejected');throw e instanceof Notice?e:new Notice('Cannot verify backup. Check the password, file and version.')}
+ }
+ restore(fresh:boolean,newDigest?:string,newPassword?:string){
+  const s=this.pending
+  if(!s||(!fresh&&s.identity!==this.identity()))throw new Notice('Verify the backup again before restoring.')
+  this.cancel()
+  if(!fresh&&!s.inventory&&this.db.prepare('SELECT 1 FROM products').get())throw new Notice('This snapshot lacks inventory.')
+  if(!fresh&&!s.book&&this.db.prepare('SELECT 1 FROM parties').get())throw new Notice('This backup lacks contacts and opening balances.')
+  if(!fresh&&!s.purchases&&this.db.prepare('SELECT 1 FROM purchase_docs').get())throw new Notice('This backup lacks purchase records.')
+  if(!fresh&&!s.sales&&this.db.prepare('SELECT 1 FROM sales').get())throw new Notice('This backup lacks sales records.')
+  if(!fresh&&!s.masters&&this.db.prepare('SELECT 1 FROM master_records UNION ALL SELECT 1 FROM master_details LIMIT 1').get())throw new Notice('This backup lacks master records.')
+    if(!fresh&&!s.tax&&this.db.prepare('SELECT 1 FROM tax_reviews').get())throw new Notice('This backup lacks purchase tax reviews.')
+    if(!fresh&&!s.cash&&this.db.prepare('SELECT 1 FROM cash_entries').get())throw new Notice('This backup lacks cash records.')
+    if(!fresh&&!s.settlements&&this.db.prepare('SELECT 1 FROM sale_events').get())throw new Notice('This backup lacks returns and payments.')
+  if(!fresh)this.save('safety')
+  const db=this.db
+  try{
+   db.exec('BEGIN IMMEDIATE')
+   if(fresh){
+    if(!newDigest||db.prepare('SELECT 1 FROM workspace').get())throw Error()
+    db.prepare('INSERT INTO workspace VALUES(1,?,?,?)').run(s.shop,s.owner,newDigest)
+    const event=db.prepare('INSERT INTO audit(time,actor,action) VALUES(?,?,?)')
+    for(const e of s.events)event.run(e.time,e.actor,e.action)
+   }else db.prepare('UPDATE workspace SET shop=? WHERE id=1').run(s.shop)
+   db.exec('DELETE FROM entry_drafts; DELETE FROM customer_secrets; DELETE FROM master_details; DELETE FROM master_records; DELETE FROM tax_reviews; DELETE FROM cash_entries; DELETE FROM event_moves; DELETE FROM sale_events; DELETE FROM sale_moves; DELETE FROM sales; DELETE FROM purchase_lines; DELETE FROM purchase_docs; DELETE FROM openings; DELETE FROM parties; DELETE FROM moves; DELETE FROM lots; DELETE FROM products; UPDATE profile SET active=NULL; DELETE FROM years')
+   for(const row of s.drafts||[]){
+    if(!this.vault?.isEncryptionAvailable()||!s.years.some(y=>row.scope.startsWith(y+'/')))throw Error('Draft unavailable')
+    const blob=this.vault.encryptString(row.data)
+    if(this.vault.decryptString(blob)!==row.data)throw Error('Draft verification failed')
+    db.prepare('INSERT INTO entry_drafts VALUES(?,?,?)').run(row.scope,row.request,blob)
+   }
+   for(const y of s.years)db.prepare('INSERT INTO years VALUES(?)').run(y)
+   db.prepare('UPDATE profile SET identity=?,address=?,gstin=?,phone=?,active=?').run(s.identity,s.business.address,s.business.gstin,s.business.phone,s.active)
+   stage(db,s.staging)
+   if(s.inventory)importStock(db,s.inventory,new Set(s.sales?.filter(x=>x.draft.allowShortage).flatMap(x=>x.details.map(l=>l.movement))))
+   if(s.numbering){
+    if(billingRows(db).length)db.exec('DELETE FROM billing_start')
+    for(const row of s.numbering)saveBases(db,row.period,row.bases)
+   }
+   writeDetails(db,s.legacyProfile)
+   if(s.book)restoreBook(db,s.book)
+   db.exec('DELETE FROM business_secret')
+   if(s.customerIds?.length||s.bankAccount){
+    const root=fresh?derive(newPassword!,s.identity):this.key
+    try{if(s.bankAccount)this.saveBank(s.bankAccount,root);for(const row of s.customerIds||[])this.storeId(row.party,row.value,root)}
+    finally{if(fresh)root?.fill(0)}
+   }
+   if(s.purchases)restorePurchases(db,s.purchases)
+   db.exec("DELETE FROM bill_copies")
+   for(const c of s.copies||[])writeCopy(db,c)
+   if(s.sales)restoreSales(db,s.sales)
+   if(s.settlements)restoreEvents(db,s.settlements)
+   for(const a of s.cash||[])postCash(db,a,true)
+   for(const a of s.tax||[])postTax(db,a,true)
+   if(s.masters)restoreMasters(db,s.masters)
+   integrity(db)
+   this.log('Restore','Completed')
+   db.prepare('INSERT INTO audit(actor,action) VALUES(?,?)').run(s.owner,'Recovered snapshot '+s.created)
+   db.exec('COMMIT')
+   return s.owner
+  }catch{
+   try{db.exec('ROLLBACK')}catch{}
+   this.log('Restore','Failed')
+   throw new Notice('Restore failed. The previous data was retained.')
+  }
+ }
+}

@@ -1,0 +1,130 @@
+const test=require('node:test'),assert=require('node:assert/strict')
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path')
+const {DatabaseSync}=require('node:sqlite')
+const {Store}=require('../build/desktop/store')
+const password='sample-owner-password',owner={name:'owner',password,shop:'Demo Shop'}
+function fixture(t,setup=true){
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'shopdesk-recovery-'))
+ const file=path.join(dir,'test.sqlite'),db=new Store(file)
+ t.after(()=>{db.close();fs.rmSync(dir,{recursive:true,force:true})})
+ const run=(...args)=>db.dispatch(...args)
+ const ok=(...args)=>{const r=run(...args);assert.equal(r.error,undefined);return r.view}
+ if(setup)ok('setup',owner)
+ return {dir,file,db,run,ok}
+}
+test('business, periods, input validation and integrity',t=>{
+ const {ok,run}=fixture(t)
+ assert.ok(run('year',{start:2020.1}).error)
+ assert.ok(run('business',{gstin:'bad',phone:'',address:''}).error)
+ ok('year',{start:2024});ok('year',{start:2025});ok('year',{start:2024})
+ const v=ok('business',{address:'Test address',gstin:'',phone:'123'})
+ assert.equal(v.profile.active,2024);assert.deepEqual(v.profile.years,[2025,2024])
+ assert.equal(v.profile.address,'Test address');ok('check')
+})
+test('manual snapshot, tampering, wrong password, rollback safety and credential rotation',t=>{
+ const {db,ok,run}=fixture(t)
+ ok('year',{start:2020})
+ const file=ok('backup').backups[0],where=path.join(db.recovery.folder,file)
+ const bytes=fs.readFileSync(where)
+ assert.ok(!bytes.includes('Demo Shop'))
+ assert.ok(run('preview',{file,password:'wrong'}).error)
+ assert.ok(run('preview',{file:'../../other.shopdesk',password}).error)
+ const damaged=Buffer.from(bytes);damaged[80]^=1;fs.writeFileSync(where,damaged)
+ assert.ok(run('preview',{file,password}).error)
+ fs.writeFileSync(where,bytes)
+ ok('settings',{shop:'Changed'})
+ ok('year',{start:2026})
+ ok('password',{old:password,password:password+'2'})
+ assert.equal(ok('preview',{file,password}).preview.shop,'Demo Shop')
+ assert.ok(run('restore',{confirm:'NO',password}).error)
+ assert.equal(ok('status').shop,'Changed')
+ const v=ok('restore',{confirm:'RESTORE',password:password+'2'})
+ assert.equal(v.shop,'Demo Shop');assert.equal(v.profile.active,2020)
+ const safety=v.backups.find(f=>f.includes('safety'))
+ assert.equal(ok('preview',{file:safety,password:password+'2'}).preview.shop,'Changed')
+ ok('cancel');assert.ok(run('restore',{confirm:'RESTORE',password:password+'2'}).error)
+ ok('logout');assert.ok(run('login',{name:'owner',password}).error);ok('login',{name:'owner',password:password+'2'})
+})
+test('scheduled copies respect session and hour interval',t=>{
+ const {db,ok,run}=fixture(t)
+ const n=Date.now();db.recovery.due(n);db.recovery.due(n+300000)
+ assert.equal(db.recovery.list().length,1)
+ db.recovery.due(n+3600000);assert.equal(db.recovery.list().length,2)
+ ok('logout');db.recovery.due(n+7200000);assert.equal(db.recovery.list().length,2)
+ assert.ok(run('backup').error);assert.ok(run('year',{start:2025}).error)
+})
+test('wrong workspace rejected and fresh install recovers with new password',t=>{
+ const a=fixture(t),b=fixture(t),c=fixture(t,false)
+ a.ok('year',{start:2025})
+ const file=path.join(a.db.recovery.folder,a.ok('backup').backups[0])
+ assert.match(b.run('external',{password},file).error,/another workspace/)
+ c.ok('external',{password},file)
+ const v=c.ok('restore',{confirm:'RESTORE',password:password+'b'})
+ assert.equal(v.me.name,'owner');assert.equal(v.profile.active,2025)
+ c.ok('logout');c.ok('login',{name:'owner',password:password+'b'})
+})
+test('failed restore rolls back the entire snapshot',t=>{
+ const {ok,run,file}=fixture(t)
+ ok('year',{start:2025});const snapshot=ok('backup').backups[0]
+ ok('year',{start:2026});ok('settings',{shop:'Updated'})
+ const other=new DatabaseSync(file)
+ other.exec("CREATE TRIGGER test_abort BEFORE INSERT ON years BEGIN SELECT RAISE(ABORT,'test failure'); END")
+ other.close()
+ ok('preview',{file:snapshot,password})
+ assert.match(run('restore',{confirm:'RESTORE',password}).error,/retained/)
+ const v=ok('status');assert.equal(v.shop,'Updated');assert.equal(v.profile.active,2026)
+ assert.equal(v.profile.log[0].result,'Failed')
+})
+test('DBF metadata only, idempotent and rejects truncation without replacing scan',t=>{
+ const {ok,run,dir}=fixture(t)
+ const b=Buffer.alloc(69);b[0]=3;b.writeUInt32LE(2,4);b.writeUInt16LE(65,8);b.writeUInt16LE(2,10);b[64]=13;b[65]=32;b[67]=42
+ const f=path.join(dir,'ITEM.dbf');fs.writeFileSync(f,b)
+ for(let i=0;i<2;i++)assert.deepEqual(ok('scan',undefined,dir).profile.stats,{files:1,records:1,deleted:1})
+ fs.writeFileSync(f,b.subarray(0,67));assert.ok(run('scan',undefined,dir).error)
+ assert.equal(ok('status').profile.stats.files,1)
+})
+
+test('business editor keeps protected account across edits, password change and restore',t=>{
+ const {db,ok,run}=fixture(t)
+ const details={alternate:'012345',fertilizer:'F',wholesale:'W',pesticide:'P',seed:'S',cotton:'C',bank:'Bank',branch:'Town',ifsc:'ABCD0001234'}
+ const data={shop:'Edited shop',address:'Address 123456',phone:'010',gstin:'',details}
+ const account='001234567890123'
+ let v=ok('business',{...data,account})
+ assert.equal(v.shop,data.shop)
+ assert.equal(v.profile.legacyProfile.accountTail,'0123')
+ assert.ok(!JSON.stringify(v).includes(account))
+ ok('business',{...data,address:'New address'})
+ assert.equal(db.recovery.readBank(),account)
+ const file=ok('backup').backups[0]
+ const next='replacement-pass-234'
+ ok('password',{old:password,password:next})
+ ok('logout');ok('login',{name:owner.name,password:next})
+ assert.equal(db.recovery.readBank(),account)
+ assert.ok(run('business',{...data,account,removeAccount:true}).error)
+ ok('business',{...data,removeAccount:true})
+ assert.equal(db.recovery.readBank(),'')
+ ok('preview',{file,password})
+ v=ok('restore',{confirm:'RESTORE',password:next})
+ assert.equal(db.recovery.readBank(),account)
+ assert.equal(v.profile.address,'New address')
+ for(const [k,value] of Object.entries(details))assert.equal(v.profile.legacyProfile[k],value)
+})
+
+test('portable snapshot restores held and automatic drafts under another device key',t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'desk-portable-'))
+ const vault=tag=>({isEncryptionAvailable:()=>true,encryptString:s=>Buffer.from(tag+s),decryptString:b=>{
+  assert.equal(b.toString()[0],tag);return b.toString().slice(1)
+ }})
+ const a=new Store(path.join(root,'a'),vault('A')),b=new Store(path.join(root,'b'),vault('B'))
+ t.after(()=>{a.close();b.close();fs.rmSync(root,{recursive:true,force:true})})
+ const call=(db,...args)=>{const r=db.dispatch(...args);assert.ok(!r.error,r.error);return r.view}
+ call(a,'setup',{name:'owner',shop:'Test shop',password});call(a,'year',{start:2025})
+ for(const [scope,request,held] of [['2025/sale/FR','one',true],['2025/purchase/all/Bill','two',true],['2025/sale/FR','three',false]])
+  a.entryDraft(scope,request,JSON.stringify({time:'today',request,held,values:{name:'private fixture'}}))
+ const file=path.join(root,'a.backups',call(a,'backup').backups[0])
+ assert.equal(fs.readFileSync(file).includes('private fixture'),false)
+ const preview=call(b,'external',{password},file).preview
+ assert.equal(preview.drafts,3);assert.equal(preview.held,2)
+ call(b,'restore',{password,confirm:'RESTORE'})
+ for(const scope of ['2025/sale/FR','2025/purchase/all/Bill'])assert.equal(b.entryDraft(scope,'list'),a.entryDraft(scope,'list'))
+})

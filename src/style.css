@@ -1,0 +1,931 @@
+@import "tailwindcss" source(none);
+@source "./index.tsx";
+body{font:15px/1.5 "Segoe UI",sans-serif;color:#153c32;background:#f5f7f3}
+.welcome,.layout{display:grid;grid-template-columns:44% 1fr;min-height:100vh}
+.intro,aside,.banner{background:#103f34;color:white;position:relative;overflow:hidden}
+.intro{padding:48px 10%;display:flex;flex-direction:column;gap:12vh}
+.brand,button,footer,header,header span,.row{display:flex;align-items:center;gap:12px}
+.brand{font-size:24px;letter-spacing:-1px;font-weight:700}
+.brand svg,aside small,.intro small,.banner small{color:#bfdb91}
+h1,h2,h3{font-weight:650;line-height:1.16;letter-spacing:-.035em;overflow-wrap:anywhere}
+h1{font-size:clamp(36px,4.3vw,68px);margin:16px 0}
+h2{font-size:32px;margin:8px 0 12px}
+h3{font-size:21px;margin:6px 0}
+p,footer{color:#51685f;margin:8px 0 16px}
+.intro p,aside p,.banner p{color:#cde2d8;max-width:310px}
+.intro p{font-size:17px}
+small{font-size:11px;letter-spacing:1.6px;font-weight:700;color:#27735d}
+.land{position:absolute;width:100%;bottom:0;left:0}
+.welcome main{display:grid;place-items:center;padding:28px}
+form{width:min(100%,410px)}
+label{display:block;font-size:14px;font-weight:600;margin:14px 0}
+input,select{display:block;width:100%;background:white;border:1px solid #c8d5cb;border-radius:8px;margin-top:5px;padding:11px 14px;font:400 15px "Segoe UI"}
+:focus-visible{outline:3px solid #c58e32;outline-offset:2px}
+button{background:#12664e;color:white;padding:12px 18px;border-radius:8px;cursor:pointer;font-weight:600;justify-content:center}
+button:hover{background:#0b4938}
+button:disabled{opacity:.6}
+form button{width:100%;margin-top:22px}
+footer{justify-content:center;font-size:13px;margin-top:22px}
+.layout{grid-template-columns:222px 1fr}
+aside{display:flex;flex-direction:column;padding:26px 16px;position:sticky;top:0;height:100vh}
+aside small{margin:50px 12px 14px}
+aside button{background:transparent;justify-content:flex-start;width:100%;margin:3px 0}
+.selected,aside button:hover{background:#286050}
+aside .mt-auto{padding:12px;overflow-wrap:anywhere}
+.layout main{padding:28px 5%;width:100%;max-width:1180px;min-width:0}
+header,.row{justify-content:space-between;overflow-wrap:anywhere;border-bottom:1px solid #dbe3dc;padding:14px 0}
+header{margin-bottom:30px}
+header span{font-size:13px;white-space:nowrap}
+i{background:#258763;border-radius:50%;width:9px;height:9px}
+.banner,article,.panel{border-radius:15px;padding:26px;margin-top:16px}
+.banner{padding:38px}
+.banner h1{font-size:36px;max-width:58%}
+.banner .land{left:auto;right:0;width:40%}
+.banner p{max-width:54%}
+article,.panel{background:white;border:1px solid #dae4dc}
+article svg{margin-bottom:10px;color:#27735d}
+.row button{padding:6px 10px;font-size:13px}
+[role=alert]{color:#9e332d;background:#ffeae4;padding:10px}
+[role=status]{color:#146444}
+@media(max-height:700px){.intro{gap:6vh}.intro .land{max-height:32vh}.welcome main{padding:14px}label{margin:8px 0}}
+.entry{width:min(100%,410px)}
+.secondary{background:#e5eee8;color:#155540}
+.secondary:hover{background:#d0e5db}
+.entry>.secondary{width:100%}
+.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;width:100%}
+.actions button{width:auto}
+aside{overflow-y:auto}
+.recovery form{max-width:100%}
+.recovery .row{flex-wrap:wrap}
+.fields,.counts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;width:100%}
+.fields label{margin:4px 0}
+.fields .actions{align-self:end;margin-bottom:4px}
+.fields button{margin-top:0}
+.fields input,.fields select{min-width:0}
+.catalogue input{flex:1;min-width:180px;margin:0}
+.stocktable{overflow:auto}
+.stocktable table{width:100%;font-size:14px;text-align:left}
+.stocktable th,.stocktable td{padding:12px 8px;border-bottom:1px solid #dbe3dc;overflow-wrap:anywhere}
+.stocktable td button{font-size:14px;padding:7px 12px;overflow-wrap:anywhere}
+.stocktable td div{font-size:13px;color:#526961}
+.warn,.stocktable .warn{color:#913a08;font-weight:600}
+.counts{grid-template-columns:repeat(3,1fr);color:#48665e}
+.counts b{display:block;font-size:28px;color:#124839}
+aside small{margin-top:22px}
+aside button{padding:10px}
+.layout main>[role=alert]{position:sticky;top:6px;z-index:3}
+@media(max-width:960px){.fields{grid-template-columns:1fr}.stocktable{padding:12px}}
+.party{overflow-wrap:anywhere}
+.party .counts b,.party .counts strong{font-size:20px;color:#134e3b}
+.party .counts{border-top:1px solid #dbe3dc;padding-top:18px}
+.muted{color:#526961}
+input[readonly]{background:#eff3f0}
+@media(max-height:790px){aside{padding:16px 12px}aside button{padding:7px 10px;margin:1px 0}aside small{margin:14px 10px 8px}aside .mt-auto{padding:8px}}
+.purchase-form,.purchase-form fieldset{width:100%;min-width:0}
+.purchase-form button,.buyline button{width:auto;margin:6px 0}
+.buyline{display:flex;gap:10px;align-items:end;flex-wrap:wrap;border-bottom:1px solid #dbe3dc;padding-bottom:10px}
+.buyline label{flex:1;min-width:110px;margin:6px 0}
+.buyline label:first-child{flex:3;min-width:200px}
+.buyline select,.buyline input{min-width:0;max-width:100%}
+.posting{background:#edf5e8;border-radius:10px;padding:16px;margin:12px 0}
+.stocktable summary{cursor:pointer;padding:14px 0;border-bottom:1px solid #dbe3dc}
+.counts b{overflow-wrap:anywhere;font-size:clamp(17px,1.8vw,26px)}
+.register{width:100%}
+.register button{width:auto;margin:6px 0}
+.register fieldset{min-width:0}
+.picklist{max-height:200px;overflow:auto;display:flex;flex-wrap:wrap;gap:6px}
+.checkline{display:flex;align-items:center;gap:10px}
+.checkline input{width:auto;margin:0}
+.invoiceTotals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 28px;margin-top:16px}
+.invoiceTotals>div{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;padding:6px;border-bottom:1px solid #dbe3dc}
+.invoiceTotals>div:nth-child(8),.invoiceTotals>div:last-child{background:#e4f1e7}
+.saleScroll{overflow:auto}
+.saleCopy table{width:100%;font-size:13px}
+.saleCopy td,.saleCopy th{padding:7px;text-align:left;border-bottom:1px solid #ddd}
+.saleCopy{overflow-wrap:anywhere}
+@media print{
+ @page{size:A4;margin:13mm}
+ body{background:white;color:black;font:10pt Arial}
+ .layout{display:block}
+ aside,.layout main>:not(.saleCopy),.saleCopy button{display:none!important}
+ .layout main,.saleCopy{width:100%;padding:0;margin:0;border:0;max-width:none}
+ .saleScroll{overflow:visible}
+ .saleCopy table{table-layout:fixed;font-size:9pt}
+ .saleCopy th:first-child{width:25%}
+ .saleCopy tr,.invoiceTotals{break-inside:avoid}
+}
+.reports .actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:16px 0}
+.reports .stocktable{overflow-x:auto}
+.reports table{width:100%;font-variant-numeric:tabular-nums}
+.reports td:not(:first-child),.reports th:not(:first-child){text-align:right;white-space:nowrap}
+.reports section h3{margin-top:24px}
+.reports tbody tr:hover{background:#edf5ec}
+.counts b{overflow-wrap:anywhere}
+.outputTools .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.outputTools select{min-width:130px}
+.outputTools p{max-width:540px;overflow-wrap:anywhere}
+.reportHeading,.customNote{padding:16px 0}
+.customNote{text-align:center;border-top:1px dashed #aaa;margin-top:16px}
+.thermal .saleScroll,.thermal .invoiceTotals,.thermal .customNote{max-width:76mm;margin-inline:auto}
+.thermal table,.thermal tbody,.thermal tr,.thermal td{display:block;width:100%}
+.thermal thead{display:none}
+.thermal tr{border-bottom:1px dashed;padding:5px 0}
+.thermal td{border:0;padding:1px;white-space:normal}
+.thermal td:not(:first-child){display:flex;justify-content:space-between;gap:4px}
+.thermal td:nth-child(2)::before{content:"Quantity"}
+.thermal td:nth-child(3)::before{content:"Rate"}
+.thermal td:nth-child(4)::before{content:"Discount"}
+.thermal td:nth-child(5)::before{content:"Base"}
+.thermal td:nth-child(6)::before{content:"GST"}
+.thermal td:nth-child(7)::before{content:"Amount"}
+.thermal .invoiceTotals{grid-template-columns:1fr;gap:0}
+@media print{
+ @page receipt{size:80mm 200mm;margin:4mm}
+ .saleCopy.thermal{page:receipt}
+ .saleCopy .outputTools,.reports label,.reports .actions:has(>button):not(:has(h3)){display:none!important}
+ .reports .stocktable,.reports article{overflow:visible;padding:0;border:0;box-shadow:none}
+ .reports .stocktable table{table-layout:fixed;font-size:9pt}
+ .reports .stocktable table :is(th,td){white-space:normal;padding:5px 3px;overflow-wrap:anywhere}
+ .reports .counts{display:flex;flex-wrap:wrap;gap:12px}
+ .reports .counts b{font-size:12pt}
+ .reports h3{break-after:avoid}
+ .thermal,.thermal p,.thermal table,.thermal .invoiceTotals{font:9pt/1.25 Arial;color:black}
+ .thermal h2{font-size:13pt}
+ .thermal h3{font-size:10pt}
+ .thermal :is(h2,h3,p,.invoiceTotals){margin:3px 0}
+ .thermal .invoiceTotals>div{padding:1px 0}
+ .thermal .row{display:block}
+ .thermal .saleScroll{overflow:visible}
+}
+@media print{.layout{min-height:0}.reports.saleCopy article{margin:0}.reports.saleCopy .reportHeading{padding-top:0}}
+.taxReport .stocktable td:nth-child(2){max-width:220px;white-space:normal;overflow-wrap:anywhere}.taxReport .stocktable{margin:14px 0}
+.portal{display:block;background:linear-gradient(135deg,#f0fdf4,#ecfdf5)}
+.portal main{min-height:100vh}
+.portal .entry{width:min(100%,460px)}
+.portal .entry>form,.home article{background:white;border:1px solid #e2e7ec;border-radius:12px;box-shadow:0 2px 5px #132f2410}
+.portal .entry>form{padding:28px;max-width:100%;width:100%;border-color:#bbebcc;text-align:center}
+.portal label{text-align:left}
+.portal h2,.home h2{font-size:24px;letter-spacing:-.5px}
+.portal button:not(.secondary){background:#15803d}
+.portalBrand,.owner,.modules h3,.legend{display:flex;gap:12px;align-items:center}
+.portalBrand{color:#15803d;font-size:13px}
+.portalBrand strong{display:block;color:#14532d;font-size:20px;line-height:1.25;overflow-wrap:anywhere}
+.portalBrand svg,.modules h3 svg,.metrics svg{background:#16a34a;color:white;padding:10px;border-radius:9px;flex-shrink:0}
+.portal .portalBrand{flex-direction:column;text-align:center;margin-bottom:24px}
+.portal .portalBrand strong{font-size:28px}
+.portal .portalBrand svg{border-radius:50%;width:62px;height:62px;padding:15px}
+.portal .secondary{margin-top:14px}
+.home{background:#f8fafb;min-height:100vh;color:#172335}
+.home header{background:white;padding:15px 3%;margin:0;box-shadow:0 1px 4px #1526470a}
+.home main{max-width:1500px;margin:auto;padding:22px 3%}
+.owner small{display:block;background:#dcfce7;color:#166534;padding:2px 8px;border-radius:14px;letter-spacing:0}
+.owner button{padding:7px 10px;font-size:13px}
+.home p{color:#637185}
+.home article{margin:0;padding:18px;min-width:0}
+.metrics,.charts,.modules{display:grid;gap:18px;margin-bottom:22px}
+.metrics{grid-template-columns:repeat(4,minmax(0,1fr));color:#516071;font-size:14px}
+.metrics strong{display:block;font-size:22px;color:#172335;margin-top:5px;overflow-wrap:anywhere}
+.metrics svg,.modules h3 svg{float:right;width:40px;height:40px}
+.home .blue{background:#367fee}.home .orange{background:#ed7719}.home .purple{background:#9251df}.home .red{background:#e64c51}.home .teal{background:#0c9488}
+.charts{grid-template-columns:2fr 1fr}
+.charts h3,.modules h3{font-size:17px;letter-spacing:0;margin:0 0 12px}
+.charts svg{width:100%;height:170px}
+.charts .row{font-size:13px;padding:8px 0}
+.legend{justify-content:center;color:#15803d;font-size:13px}
+.legend span{color:#7840c3}
+.modules{grid-template-columns:repeat(3,minmax(0,1fr))}
+.modules button{background:white;color:#394759;justify-content:flex-start;font-size:14px;font-weight:500;width:100%;padding:8px 10px}
+.modules button:before{content:"";background:#22b45c;border-radius:50%;width:6px;height:6px}
+.modules button svg{margin-left:auto;color:#82938b}
+.modules button:hover{background:#effcf3;color:#14532d}
+.modules article:hover{box-shadow:0 6px 18px #15382712}
+.layout aside{background:white;color:#14532d;border-right:1px solid #e2e8e5}
+.layout aside button,.layout aside small,.layout .brand svg{color:#21683d}
+.layout aside button:hover,.layout aside button.selected{background:#dcfce7}
+@media(max-width:1010px){.metrics,.modules{grid-template-columns:repeat(2,1fr)}.charts{grid-template-columns:1.4fr 1fr}}
+.masterTabs{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}.extraFields{grid-column:1/-1;border:1px solid #d1e7da;background:#f8fcfa;border-radius:10px;padding:14px}.extraFields summary{cursor:pointer;font-weight:600;color:#166534}.extraFields .fields{max-width:none}
+
+.masterTabs button{font-size:14px;padding:9px 12px}
+.legacy form.actions{width:100%;max-width:none}
+.legacy form.actions input{flex:1;min-width:230px;margin:0}
+.legacy form.actions button{width:auto;margin:0}
+.legacy .stocktable table td{white-space:normal;min-width:70px;text-align:left}
+.legacy .stocktable table th{text-align:left}
+.legacy .stocktable td:nth-child(3){min-width:130px}
+.legacy dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.legacy dl div{background:#f6faf8;padding:12px;overflow-wrap:anywhere}
+.legacy dt{font-size:12px;font-weight:700;color:#166534}
+@media screen{
+ .portalDesk.layout{display:block;background:#f8fafc;color:#162235}
+ .pageTitle,.liveStrip{display:flex;align-items:center;gap:12px}
+ .portalDesk.layout main{max-width:1480px;padding:20px 3% 48px;margin:auto}
+ .pageTitle{margin-bottom:18px}
+ .pageTitle button{font-size:21px;background:white;border:1px solid #dce2ea;color:#172335;padding:4px 13px}
+ .pageTitle h2{font-size:24px;margin:0}
+ .pageTitle b{font-size:12px;background:#fff0dc;color:#9a470b;padding:5px 10px;border-radius:25px}
+ .pageTitle small{margin-left:auto;letter-spacing:.4px;color:#64748b}
+ .portalDesk main article,.portalDesk .panel{background:white;border:1px solid #e0e6ef;box-shadow:0 1px 3px #142c420c;border-radius:10px;margin:15px 0;padding:19px 22px}
+ .portalDesk h3{font-size:19px;letter-spacing:-.35px;margin:0 0 14px}
+ .portalDesk main input,.portalDesk main select{border:1px solid #dbe2eb;min-width:0;max-width:100%;padding:9px 11px;border-radius:6px;font-size:14px;height:40px}
+ .portalDesk main input:read-only{background:#f8fafc;color:#4b5c70}
+ .portalDesk main button:not(.secondary){background:#112039;color:white;border-radius:6px}
+ .portalDesk main button:not(.secondary):hover{background:#1e3d60}
+ .portalDesk main button.secondary{background:#fff;color:#223249;border:1px solid #dbe2eb}
+ .entryGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end;gap:14px}
+ .entryGrid label{margin:0;min-width:0;font-size:14px}
+ .portalDesk .register .entryGrid button{margin:0;height:40px}
+ .portalDesk .register fieldset>article:nth-child(3) .entryGrid{grid-template-columns:1.5fr 2fr repeat(3,minmax(76px,.8fr)) 1fr auto}
+ .portalDesk .entryLines{width:100%;font-size:14px}
+ .portalDesk .entryLines th{font-size:13px;color:#627189;background:#f8fafc;padding:10px;text-align:left;white-space:nowrap}
+ .portalDesk .entryLines td{padding:8px;vertical-align:middle}
+ .entryLines td:first-child{min-width:155px}
+ .portalDesk .entryLines td input{min-width:76px;width:94px;margin:0}
+ .portalDesk .invoiceTotals{max-width:620px;margin-left:auto}
+ .portalDesk .purchase .subCard{border-top:1px solid #e4eaf1;padding-top:18px;margin-top:20px}
+ .portalDesk .purchaseTotal{text-align:right}
+ .portalDesk .purchaseCounts{padding:8px 16px}
+ .portalDesk .purchaseCounts section{font-size:13px;padding:5px 8px}
+ .portalDesk .purchaseCounts b{font-size:17px}
+ .liveStrip{background:#eefaf3;border:1px solid #ccead9;flex-wrap:wrap;padding:10px 16px;border-radius:10px;margin-bottom:15px;color:#17673e;font-size:14px}
+ .liveStrip button{padding:3px 6px;background:none;color:#166534;text-decoration:underline}
+ .liveStrip span{font-size:12px;color:#435c51}
+ @media(max-width:1100px){.portalDesk .register fieldset>article:nth-child(3) .entryGrid{grid-template-columns:repeat(4,minmax(0,1fr))}.entryGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+}
+@media print{.portalDesk .pageTitle{display:none!important}}
+
+@media screen {
+.portalDesk.layout{background:#f9fafb;color:#020817;font:14px/1.5 ui-sans-serif,system-ui,sans-serif}
+.portalDesk.layout main{max-width:1440px;padding:24px 24px 56px}
+.portalDesk .pageTitle{margin:0 0 24px;gap:16px}
+.portalDesk .pageTitle h2{font-weight:700;line-height:32px;letter-spacing:-.45px}
+.portalDesk main :is(article,.panel,.purchaseHeader,.metrics section,.directoryList:has(>h3)){background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:24px;box-shadow:0 1px 2px #0000000d;margin:0 0 24px;min-width:0}
+.portalDesk main h3{font-size:23px;font-weight:600;letter-spacing:-.55px;margin:0 0 20px;line-height:1.16}
+.portalDesk main :is(p,small,.stocktable td div){color:#64748b}
+.portalDesk main small{letter-spacing:.5px}
+.portalDesk main .warn{color:#92400e}
+.portalDesk main label{font-size:14px;line-height:20px;font-weight:500;color:#0f172a}
+.portalDesk main :is(input,select,textarea){font-family:inherit;font-size:14px;line-height:20px;border:1px solid #e2e8f0;box-shadow:0 1px 2px #00000004;margin-top:8px;color:#0f172a}
+.portalDesk main input:not([type=checkbox]):not([type=radio]):read-only{background:#f8fafc}
+.portalDesk main :is(input[type=checkbox],input[type=radio]){width:16px;height:16px;margin:0;accent-color:#0f172a}
+.portalDesk main :focus-visible{outline:2px solid #0f172a;outline-offset:2px}
+.portalDesk main button{font-size:14px;line-height:20px;min-height:40px;font-weight:500;padding:9px 16px;gap:8px}
+.portalDesk main button:not(.secondary){background:#0f172a}
+.portalDesk main button.secondary{border:1px solid #e2e8f0}
+.portalDesk main button.secondary:hover{background:#f1f5f9}
+.portalDesk main button svg{margin:0;color:inherit}
+.portalDesk main :is(.fields,.entryGrid){gap:16px}
+.portalDesk .fields label{margin:0}
+.portalDesk .fields>.actions{grid-column:1/-1;margin:4px 0 0}
+.portalDesk .splitEntry{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start}
+.portalDesk .splitEntry .stacked{grid-template-columns:1fr}
+.portalDesk .splitEntry .stocktable,.portalDesk .directoryList>.stocktable{max-height:72vh}
+.portalDesk main .directoryList:has(>h3) .stocktable{border:0;padding:0;margin:0;box-shadow:none}
+.portalDesk .catalogue{margin-bottom:18px}
+.portalDesk main .catalogue input{margin:0;min-width:150px}
+.portalDesk main .extraFields{background:white;border:0;border-top:1px solid #e2e8f0;padding:16px 0 0;border-radius:0}
+.portalDesk .extraFields summary{font-weight:600;margin-bottom:12px}
+.portalDesk .extraFields p,.portalDesk .stacked p{margin:8px 0 0;font-size:13px}
+.portalDesk .stocktable :is(td,th){border-color:#e2e8f0;padding:14px 12px}
+.portalDesk .stocktable th{color:#64748b;font-weight:500}
+.portalDesk .stocktable tr:hover{background:#f8fafc}
+.portalDesk .stocktable td button{min-height:34px;padding:6px 12px}
+.portalDesk .metrics,.portalDesk .counts{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;color:#475569}
+.portalDesk .metrics section{margin-bottom:0!important;font-weight:500}
+.portalDesk main :is(.metrics,.counts) b{display:block;color:#0f172a;font-size:23px;overflow-wrap:anywhere;margin-top:6px}
+.portalDesk .metrics section:nth-child(2) b{color:#16a34a}
+.portalDesk .metrics section:nth-child(3) b{color:#dc2626}
+.portalDesk .metrics section:nth-child(4) b{color:#2563eb}
+.portalDesk main .purchaseHeader{border-bottom:0;border-radius:8px 8px 0 0;margin:0;padding-bottom:4px}
+.portalDesk .purchaseDates{padding:0 24px 24px;border:1px solid #e2e8f0;border-top:0;border-radius:0 0 8px 8px;margin-bottom:24px;grid-template-columns:1fr 1fr;background:white}
+.portalDesk .purchase-form>.actions{justify-content:flex-end;margin-bottom:20px}
+.portalDesk .purchaseHeader:last-child{border-bottom:1px solid #e2e8f0;border-radius:8px}
+.portalDesk :is(.reports,.purchase,.follow)> .actions:has([aria-pressed]),.portalDesk .purchaseHeader .actions{width:fit-content;background:#f1f5f9;border-radius:6px;padding:4px;gap:2px}
+.portalDesk main .actions button[aria-pressed=false]{border-color:transparent;background:transparent;color:#64748b}
+.portalDesk main .actions button[aria-pressed=true]{background:white;color:#020817;box-shadow:0 1px 3px #0f172a24}
+.portalDesk main .searchPanel .fields{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px}
+.portalDesk main .panel{max-width:560px;width:100%}
+.portalDesk .recovery:not(article){display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.portalDesk .recovery article:last-child{grid-column:1/-1}
+.portalDesk .recovery article{margin:0}
+.portalDesk .recovery form{width:100%}
+.portalDesk .register .entryGrid label{margin:0}
+.portalDesk main[data-module="Reports"] .counts section{padding:16px;border:1px solid #e2e8f0;border-radius:8px}
+.portalDesk main:is([data-module="Products"],[data-module="Customers"],[data-module="Suppliers"]) .stocktable:has(>table) {padding:0;border:0;background:transparent;box-shadow:none}
+.portalDesk main:is([data-module="Products"],[data-module="Customers"],[data-module="Suppliers"]) .stocktable tbody:has(>tr>td>button){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,325px),1fr));gap:16px}
+.portalDesk main:is([data-module="Products"],[data-module="Customers"],[data-module="Suppliers"]) .stocktable table:has(>tbody>tr>td>button){display:block}
+.portalDesk main:is([data-module="Products"],[data-module="Customers"],[data-module="Suppliers"]) .stocktable table:has(>tbody>tr>td>button) thead{display:none}
+.portalDesk main:is([data-module="Customers"],[data-module="Suppliers"]) .directoryList .stocktable tbody tr:has(>td>button),.portalDesk main[data-module="Products"] .stocktable tbody tr:has(>td>button){display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:20px;border-radius:8px;background:white;border:1px solid #e2e8f0;content-visibility:auto;contain-intrinsic-size:auto 210px}
+.portalDesk main:is([data-module="Products"],[data-module="Customers"],[data-module="Suppliers"]) .stocktable tbody tr:has(>td>button) td{padding:0;border:none}
+.portalDesk main:is([data-module="Products"],[data-module="Customers"],[data-module="Suppliers"]) .stocktable tbody tr:has(>td>button) :is(td:first-child,td:last-child){grid-column:1/-1;font-size:17px}
+.portalDesk main:is([data-module="Customers"],[data-module="Suppliers"]) .directoryList td:nth-child(2){grid-column:1/-1}
+.portalDesk main:is([data-module="Products"],[data-module="Customers"],[data-module="Suppliers"]) td[data-label]:before{content:attr(data-label);display:block;color:#64748b;font-size:12px}
+}
+@media screen and (min-width:1024px){
+.portalDesk main:is([data-module="Account Master"],[data-module="Item Master"]) .fields{grid-template-columns:repeat(3,minmax(0,1fr))}
+.portalDesk main[data-module="Item Master"] .extraFields .fields{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media screen and (max-width:1023px){
+.portalDesk .splitEntry,.portalDesk .recovery:not(article){grid-template-columns:1fr}
+.portalDesk main .searchPanel .fields,.portalDesk .entryGrid{grid-template-columns:1fr 1fr}
+}
+
+@media screen and (min-width:1101px){
+.portalDesk .invoiceFields{grid-template-columns:repeat(5,minmax(0,1fr))}
+.portalDesk main[data-module="Business"] article form{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:16px}
+.portalDesk main[data-module="Business"] article form>*{margin:0}
+}
+@media screen{
+.portalDesk .returnLines{margin:16px 0}
+.portalDesk .returnLines label{padding:12px;border-radius:8px;background:#f1f5f9}
+.portalDesk main .directoryList .stocktable table:has(>tbody>tr>td>button){width:100%}
+.portalDesk .directoryList .stocktable tr:has(>td>button) td{overflow-wrap:anywhere}
+.portalDesk main .metrics section{overflow-wrap:anywhere}
+.portalDesk main .extraFields summary{color:#0f172a}
+.portalDesk main .purchase-form fieldset[disabled] :is(input,select){opacity:.65}
+.portalDesk main[data-module="Party Name Master"] .directoryList table{min-width:480px}
+}
+
+@media screen{
+.portalDesk .register .invoiceFields{grid-template-columns:repeat(3,minmax(0,1fr))}
+.portalDesk .register .customerFields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.portalDesk .register fieldset>article:nth-child(3) .saleFields{grid-template-columns:repeat(6,minmax(0,1fr));gap:16px}
+.portalDesk .register .saleFields button{width:100%}
+.portalDesk .register .saleOptions{color:#64748b;font-size:13px;margin:14px 0 0;padding:0;border:0;background:none}
+.portalDesk .register summary{cursor:pointer;width:fit-content;font-weight:500}
+.portalDesk .register .saleOptions[open] summary{margin-bottom:14px}
+.portalDesk .register .tender{margin:0 0 24px}
+.portalDesk .register .tender[open]{background:white;border:1px solid #e2e8f0;padding:20px;border-radius:8px}
+.portalDesk .register .tender .fields{margin:14px 0}
+.portalDesk .register .saleSummary>div{width:min(100%,260px);margin-left:auto;font-size:16px}
+.portalDesk .register .saleSummary>div>div{display:flex;justify-content:space-between;gap:16px;margin-top:8px}
+.portalDesk .register .saleSummary>div>div:last-child{border-top:1px solid #e2e8f0;padding-top:8px;font-weight:700;font-size:18px}
+.portalDesk .register .saleSave{justify-content:flex-end}
+.portalDesk .register .saleSave button{margin:0}
+.portalDesk .register .entryLines th{background:white}
+.portalDesk .register .entryLines input{width:82px;margin:0}
+}
+@media screen and (max-width:980px){
+.portalDesk .register fieldset>article:nth-child(3) .saleFields{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
+@media screen{
+.portalDesk .register .customerHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+.portalDesk .customerHead h3{margin:0}
+.portalDesk .register .customerEntry button.secondary{font-size:13px;min-height:30px;padding:4px 10px;margin:0}
+.portalDesk .register .customerEntry .revealId.secondary{margin-top:6px}
+.portalDesk .register .customerEntry p{font-size:13px;margin:12px 0 0}
+.portalDesk .register .customerEntry .customerStatus{color:#166534}
+.portalDesk .register .customerEntry .entryGrid{align-items:start}
+}
+
+.nameLookup{position:relative;min-width:0}
+.nameResults{position:absolute;top:calc(100% + 4px);left:0;z-index:5;width:max(100%,320px);max-height:255px;overflow:auto;overscroll-behavior:contain;border-radius:8px;background:white;border:1px solid #dbe3ee;box-shadow:0 8px 22px #10203420}
+.nameResults :is([role=option],[role=status]){padding:10px 14px;overflow-wrap:anywhere}
+.nameResults [role=option]{border-bottom:1px solid #edf1f5;cursor:pointer}
+.nameResults span{display:block;font-size:13px;color:#475569}
+.nameResults [role=option]:hover,.nameResults [aria-selected=true]{background:#e9f7ef}
+@media screen and (min-width:981px){
+.portalDesk .register fieldset>article:nth-child(3) .saleFields{grid-template-columns:2.3fr repeat(3,minmax(84px,1fr)) 1.2fr minmax(115px,1fr)}
+}
+.stockResults{width:max(100%,390px)}
+
+.register input[type=number]{appearance:textfield}
+.register input[type=number]::-webkit-inner-spin-button,
+.register input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.portalDesk .register .entryLines input[type=number]{width:105px}
+
+.businessEditor{width:100%;margin-bottom:24px}
+.businessEditor fieldset{min-width:0}
+.businessEditor .fullAddress{grid-column:1/-1}
+.businessEditor .actions{justify-content:flex-end}
+.businessEditor .actions button{margin:0}
+
+.previewDialog{margin:auto;width:94vw;height:94vh;border:0;border-radius:12px;background:#e2e8f0;overflow:hidden}
+.previewDialog[open]{display:flex;flex-direction:column}
+.previewDialog::backdrop{background:#0f172ab0}
+.previewBar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:white;padding:12px 18px;color:#132337}
+.previewBar strong{margin-right:auto;font-size:18px}
+.previewBar button,.previewBar select{background:white;color:#172335;border:1px solid #cbd5e1;font-size:14px;padding:7px 12px;width:auto;margin:0;height:36px}
+.previewBar button:hover{background:#edf2f7}
+.previewBar .printNow{color:white;background:#0f172a}
+.previewBar .printNow:hover{background:#334155}
+.previewPages{flex:1;overflow:auto;padding:24px}
+.previewPages canvas{margin:auto;max-width:none;background:white;box-shadow:0 2px 12px #0f172a33}
+.previewPages p{text-align:center}
+@media print{.previewDialog[open]{display:none!important}}
+
+.portalDesk .register .paymentBox label{max-width:360px;margin:0}
+@media screen and (min-width:1100px){
+.portalDesk .register fieldset>article:nth-child(3) .saleFields{grid-template-columns:2.2fr 1.9fr 1fr 1.1fr .9fr 1.15fr 120px;gap:12px}
+}
+@media screen and (max-width:1099px){
+.portalDesk .register fieldset>article:nth-child(3) .saleFields{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+
+.purchase-form .buyline>.nameLookup{flex:2;min-width:220px}
+.purchase-form .buyline>.purchaseBatch{flex:2;min-width:200px}
+.purchase-form .buyline .nameLookup label{min-width:0}
+.purchase-form input[type=number]{appearance:textfield}
+.purchase-form input[type=number]::-webkit-inner-spin-button,.purchase-form input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+
+.batchEditor{margin:auto;border:1px solid #e2e8f0;border-radius:12px;width:min(510px,95vw);padding:26px;background:white;color:#0f172a;box-shadow:0 16px 50px #0f172a30}
+.batchEditor::backdrop{background:#0f172a70}
+.batchEditor form{width:100%}
+.batchEditor .actions{justify-content:flex-end}
+.batchEditor .actions button{margin:0}
+.batchEditor .fields{margin-bottom:16px}
+.batchEditor [role=alert]{color:#991b1b}
+.buyline .newBatchButton{white-space:nowrap}
+
+dialog.purchaseProductEditor{width:min(880px,96vw);max-height:92vh;padding:0}
+.purchaseProductEditor article{margin:0;border:none}
+.purchaseProductEditor [role=alert]{grid-column:1/-1}
+
+.billLookup>div{display:flex;gap:6px;align-items:center}
+.billLookup>div input{min-width:0;flex:1}
+.billLookup>div button{width:auto;margin:0;padding-inline:10px}
+.billLookup small{display:block;margin-top:5px;color:#475569}
+.billLookup [role=alert]{color:#991b1b}
+
+.batchDates{flex-basis:100%;font-size:14px;color:#475569;margin:4px 0}
+
+.paperSheet article>header,.paperSheet .signOff{display:flex;justify-content:space-between;gap:2rem}
+.paperSheet article>header{align-items:flex-start;border-bottom:2px solid #1e293b;padding:12px 0 18px;margin-bottom:20px}
+.paperSheet article>header>div:last-child,.paperSheet .paperTotal{text-align:right}
+.paperSheet article>header :is(p,h2,h3){margin:4px 0}
+.paperSheet .stocktable{margin-top:24px}
+.paperSheet .paperTotal{margin-top:18px;break-inside:avoid}
+.paperSheet .signOff{margin-top:60px;break-inside:avoid}
+.paperSheet .signOff span{border-top:1px solid #64748b;padding-top:8px;width:35%}
+@media print{.paperSheet .reportHeading h3{display:none}.paperSheet .signOff{padding-top:35px;margin:0}.paperSheet article>header{break-inside:avoid}}
+
+@media screen {
+.portalDesk.layout main:has(.entryWork){padding:10px 18px 16px;max-width:1580px}
+.portalDesk main:has(.entryWork) .pageTitle{margin:0 0 8px;gap:12px}
+.portalDesk main:has(.entryWork) .pageTitle h2{font-size:21px;line-height:28px}
+.portalDesk main:has(.entryWork) .pageTitle button,.portalDesk main .entryWork button{margin:0;min-height:32px;height:auto;padding:5px 11px;font-size:13px;gap:5px;white-space:nowrap}
+.portalDesk main .entryWork :is(fieldset,.actions,label){margin:0;min-width:0}
+.portalDesk main .entryWork fieldset{padding:0;border:0}
+.portalDesk main .entryWork :is(article,.purchaseHeader,.purchaseDates,.posting),.portalDesk main .purchaseCounts{padding:9px 13px;margin:0 0 8px;border-radius:8px;border:1px solid #dce3eb}
+.portalDesk main .entryWork h3{font-size:16px;margin:0 0 6px;line-height:20px;letter-spacing:-.2px}
+.portalDesk main .entryWork :is(p,small){font-size:12px;line-height:16px;letter-spacing:0;margin:4px 0 0}
+.portalDesk main .entryWork label{font-size:13px;line-height:17px;min-width:0;display:block}
+.portalDesk main .entryWork :is(input:not([type=checkbox]),select){margin:3px 0 0;height:33px;padding:4px 8px;font-size:14px;max-width:100%;min-width:0}
+.portalDesk main .entryWork :is(input,select):focus{outline:2px solid #2563eb;outline-offset:0}
+.portalDesk main .entryWork :is(.fields,.entryGrid){gap:10px;align-items:end;grid-template-columns:repeat(4,minmax(0,1fr))}
+.portalDesk main .entryWork .entryKeys{display:flex;align-items:center;flex-wrap:wrap;gap:3px;padding:3px;background:#e9eff6;border-radius:7px;margin-bottom:8px}
+.portalDesk main .entryWork .entryKeys button{background:transparent;border:0;box-shadow:none;color:#30455e;font-size:12px;min-height:27px;padding:3px 7px}
+.portalDesk main .entryWork .entryKeys button:hover{background:#fff}
+.entryKeys kbd{font:600 11px system-ui;color:#14395f;background:#fff;border:1px solid #ccd6e4;border-radius:4px;box-shadow:0 1px #c3cfdf;padding:0 5px;line-height:18px}
+.portalDesk main .entryWork .entryKeys button:has(+button:last-child):nth-last-child(2){color:#164478}
+.portalDesk main .entryWork .stocktable :is(td,th){padding:4px 8px;font-size:13px}
+.portalDesk main .entryWork .stocktable th{background:#f3f6fa;position:sticky;top:0;z-index:1}
+.portalDesk main .entryWork .stocktable table{min-width:0}
+.portalDesk main .entryWork .entryLines input[type=number]{width:87px;margin:0}
+.portalDesk main .entryWork .customerHead{margin-bottom:3px}
+.portalDesk main .entryWork .customerHead h3{margin:0}
+.portalDesk main .entryWork .customerHead button{min-height:24px;padding:1px 9px}
+.portalDesk main .entryWork .customerEntry .entryGrid,.portalDesk main .entryWork .invoiceFields{align-items:start}
+.portalDesk main .entryWork .invoiceFields{grid-template-columns:1.3fr 1fr 1fr}
+.portalDesk main .entryWork .billLookup small,.portalDesk .entryWork .purchaseDates small{display:none}
+.portalDesk main .sellWork .saleOptions{margin:5px 0 0}
+.portalDesk main .sellWork .saleOptions[open] summary{margin-bottom:5px}
+.portalDesk main .sellWork fieldset>article:nth-child(3) .saleFields{grid-template-columns:2fr 1.8fr .8fr .9fr .65fr .95fr auto;gap:9px}
+.portalDesk main .sellWork .saleFields button{height:33px}
+.portalDesk main .sellWork .stocktable{max-height:clamp(145px,calc(100vh - 535px),45vh);overflow:auto}
+.portalDesk main .sellWork .stocktable td:first-child{white-space:normal}
+.portalDesk main .sellWork .stocktable td:first-child :is(div,small){display:inline;margin-left:7px;font-size:12px}
+.portalDesk main .sellWork{display:grid;grid-template-columns:minmax(155px,1fr) minmax(0,3.4fr) auto;gap:0 8px}
+.sellWork>fieldset{display:contents}
+.sellWork>*,.sellWork>fieldset>*{grid-column:1/-1;min-width:0}
+.portalDesk main .sellWork .paymentBox{grid-column:1;grid-row:auto;margin:0;align-self:stretch}
+.portalDesk main .sellWork .saleSummary{grid-column:2;margin:0;display:flex;align-items:center}
+.portalDesk main .sellWork .saleSummary>div{display:flex;gap:14px;width:100%;justify-content:space-around}
+.portalDesk main .sellWork .saleSummary>div>div{display:grid;gap:2px;color:#475569;font-size:13px;margin:0;padding:0;border:none}
+.portalDesk main .sellWork .saleSummary strong{font-size:17px;color:#0f172a}
+.portalDesk main .sellWork .saleSummary>div>div:last-child strong{color:#047857;font-size:21px}
+.portalDesk main .sellWork .saleSave{grid-column:3;margin:0;align-self:stretch}
+.portalDesk main .sellWork .saleSave [data-submit]{height:100%;min-height:42px;padding-inline:22px}
+.portalDesk main .sellWork .tender{order:2;margin:6px 0 0}
+.portalDesk main .sellWork .tender[open]{padding:10px}
+.portalDesk main .sellWork .tender .fields{margin:5px 0}
+.sellWork .testHint{order:3}
+.sellWork>[role=alert]{order:1}
+.portalDesk main .sellWork:has(fieldset:disabled) .paymentBox{grid-column:1/-1;margin-bottom:6px}
+.portalDesk main .sellWork:has(fieldset:disabled) .saleSave{grid-column:1/-1}
+.portalDesk main .sellWork .invoiceTotals{grid-template-columns:repeat(auto-fit,minmax(98px,1fr));gap:6px;margin:3px 0}
+.portalDesk main .buyWork .purchaseHeader{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}
+.portalDesk main .buyWork .purchaseHeader h3{margin:0}
+.portalDesk main .buyWork .purchaseHeader p{margin:0;flex:1 1 265px}
+.portalDesk main .buyWork .purchaseHeader .actions{margin:0;padding:3px}
+.portalDesk main .buyWork .purchaseDates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:8px}
+.portalDesk main .buyWork .purchaseDates+.actions{margin:-3px 0 6px}
+.portalDesk main .buyWork .buyline{padding:4px 0 8px;gap:8px}
+.portalDesk main .buyWork .buyline>.nameLookup,.portalDesk main .buyWork .buyline>.purchaseBatch{flex:2 1 170px;min-width:150px}
+.portalDesk main .buyWork .buyline>label:not(.purchaseBatch){flex:1 1 80px;min-width:75px}
+.portalDesk main .buyWork .buyline .batchDates{margin:0}
+.portalDesk main .buyWork [data-add]{margin-top:7px}
+.portalDesk main .buyWork .entryNote label{display:flex;align-items:center;gap:14px;white-space:nowrap}
+.portalDesk main .buyWork .entryNote input{margin:0;flex:1}
+.portalDesk main .buyWork .purchase-form>.actions{justify-content:flex-end;margin:6px 0 10px}
+.portalDesk main .purchaseCounts{display:flex;gap:30px;justify-content:space-between;font-size:13px}
+.portalDesk main .purchaseCounts section{display:flex;gap:10px;align-items:center}
+.portalDesk main .purchaseCounts b{font-size:15px;margin:0}
+.buyHistory summary{cursor:pointer;color:#385478;font-weight:500;padding:4px 0}
+.portalDesk main .entryWork .nameResults{max-height:min(220px,30vh);z-index:10}
+.portalDesk main .entryWork [data-submit]{background:#103963;font-weight:600}
+.portalDesk main .entryWork [data-submit]:hover{background:#165184}
+@media(max-width:960px){
+.portalDesk main .sellWork fieldset>article:nth-child(3) .saleFields{grid-template-columns:repeat(4,minmax(0,1fr))}
+.portalDesk main .sellWork .saleSummary>div{gap:6px}
+.portalDesk main .entryWork .stocktable table{min-width:820px}
+.portalDesk main .purchaseCounts{flex-wrap:wrap;gap:6px}
+}
+}@media screen {
+.portalDesk.layout main:has(.entryWork){margin:0 auto}
+.portalDesk main .buyWork .purchaseDates:has(.openPrevious){grid-template-columns:1fr 1fr auto}
+.portalDesk main .buyWork .purchaseDates .openPrevious{align-self:end}
+.portalDesk main .purchaseCounts section{padding:0;margin:0;min-height:0}
+.portalDesk main .buyWork .purchaseHeader .actions{flex-wrap:wrap}
+.portalDesk main .sellWork .saleSummary>div>div:last-child{border:0;padding:0;margin:0;font-size:13px}
+.portalDesk main .sellWork .saleSummary>div>div{align-content:center}
+.portalDesk main .sellWork .testHint{font-weight:400}
+.portalDesk main .entryWork .batchDates,.portalDesk main .entryWork small{font-weight:400}
+.portalDesk main .entryWork .buyline button[data-add] span{font-size:11px}
+.portalDesk main .entryWork .entryKeys{position:relative}
+.portalDesk main .entryWork .saleFields .nameResults{max-height:clamp(120px,calc(100vh - 435px),260px)}
+.portalDesk main .sellWork .stocktable{scrollbar-gutter:stable}
+.portalDesk main .buyWork .buyline .nameResults{max-height:clamp(120px,calc(100vh - 430px),260px)}
+.portalDesk main .entryWork .saleOptions[open] .fields{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.portalDesk main .entryWork .tender label.checkline{display:flex}
+@media(max-height:780px){
+.portalDesk.layout main:has(.entryWork){padding:6px 12px 8px}
+.portalDesk main:has(.entryWork) .pageTitle{margin-bottom:5px}
+.portalDesk main .entryWork :is(article,.purchaseHeader,.purchaseDates,.posting),.portalDesk main .purchaseCounts{padding:6px 10px;margin-bottom:5px}
+.portalDesk main .entryWork .entryKeys{margin-bottom:5px}
+.portalDesk main .sellWork .stocktable{max-height:clamp(96px,calc(100vh - 512px),254px)}
+.portalDesk main .entryWork h3{margin-bottom:3px}
+.portalDesk main .entryWork .saleFields button{min-height:30px;height:30px}
+.portalDesk main .entryWork :is(input:not([type=checkbox]),select){height:30px;margin-top:2px}
+.portalDesk main .entryWork .buyline{padding:1px 0 5px}
+.portalDesk main .entryWork .entryKeys button{padding:2px 5px}
+.portalDesk main .entryWork .customerEntry p:empty{display:none}
+.portalDesk main .entryWork .entryLines th{padding:3px 7px}
+}
+@media(max-height:670px) and (min-width:961px){
+.portalDesk main .entryWork .customerEntry p:not([class]){display:none}
+.portalDesk main .entryWork .customerEntry p:has(button){display:block}
+.portalDesk main .entryWork .customerHead{float:right;margin-top:-1px}
+.portalDesk main .entryWork .customerHead h3{display:none}
+.portalDesk main .entryWork .customerEntry .entryGrid{padding-right:10px}
+
+.portalDesk main .sellWork fieldset>article:first-child>h3:not(.editTitle),.portalDesk main .sellWork fieldset>article:nth-child(3)>h3{display:none}
+.portalDesk main .buyWork .purchaseHeader:has([aria-pressed]:enabled) h3{display:none}
+.portalDesk main .entryWork .saleOptions{margin-top:2px}
+.portalDesk main .entryWork .invoiceTotals{font-size:12px}
+.portalDesk main .sellWork .stocktable{max-height:clamp(98px,calc(100vh - 460px),200px)}
+.portalDesk main .sellWork .testHint{display:none}
+}
+}
+@media screen{
+.portalDesk main:has(.entryWork) .counts.purchaseCounts{margin:4px 0;padding:4px 12px}
+.portalDesk main:has(.entryWork) .counts.purchaseCounts section{margin:0;padding:0;min-height:0;line-height:20px}
+.portalDesk main:has(.entryWork) .counts.purchaseCounts b{margin:0;font-size:14px}
+.portalDesk main .buyWork .purchase-form>.actions{margin:4px 0}
+.portalDesk main .buyWork .entryNote{margin-bottom:4px}
+.portalDesk main .entryWork .saleFields .nameResults{min-height:0}
+}
+
+@media screen and (max-height:670px){.portalDesk.layout main:has(.buyWork){padding-bottom:0;padding-top:3px}.portalDesk main .buyHistory summary{padding-block:1px}}
+
+.portalDesk main .sellWork .adjustments,.portalDesk main .sellWork .splitRow,.portalDesk main .sellWork .itemFacts{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+.portalDesk main .sellWork .adjustments label{flex:1 1 115px;max-width:220px;margin:0}
+.portalDesk main .sellWork .adjustments span{white-space:nowrap}
+.portalDesk main .sellWork .splitRow{flex-basis:100%;align-items:end}
+.portalDesk main .sellWork .itemHead{float:none;display:flex;justify-content:space-between;margin:0 0 3px}
+.portalDesk main .sellWork .itemHead h3{display:block;margin:0}
+.portalDesk main .sellWork label.checkline{display:flex;align-items:center;gap:6px;margin:0}
+.portalDesk main .sellWork label.checkline input{width:16px;height:16px;min-height:0;margin:0}
+.portalDesk main .sellWork .itemFacts{margin:5px 0 0;font-size:12px}
+.portalDesk main .sellWork .stocktable .entryLines td:first-child small{display:block;margin:0}
+.portalDesk main .sellWork .entryLines :is(td,th){padding:5px 6px}
+.portalDesk main .sellWork .entryLines input[type=number]{width:76px;min-width:60px;padding-inline:5px}
+@media screen and (max-height:670px){
+.portalDesk main .sellWork>fieldset>article,.portalDesk main .sellWork .saleSummary{padding-block:4px;margin-bottom:4px}
+.portalDesk main .sellWork .entryLines td{padding-block:2px}
+.portalDesk main .sellWork .entryLines td:first-child small{font-size:11px}
+.portalDesk main .sellWork .customerEntry p:not([class]){display:none}
+}
+
+.portalDesk main .buyWork .buyline label:has(input[readonly]) input{padding-inline:5px;font-size:12px}
+.portalDesk main .buyWork .buyline>label:has(input[name^=purchaseGst]){min-width:48px;flex:0 1 52px}
+.portalDesk main .buyWork .buyline>label:has(input[name^=purchaseM],input[name^=purchaseE]){min-width:87px;flex:0 1 96px}
+
+.portalDesk main .sellWork .invoiceFields{grid-template-columns:1fr 1fr 1fr 1.35fr 1.1fr 1.25fr;gap:8px}
+.portalDesk main .sellWork .invoiceFields:has(input[type=hidden]){grid-template-columns:repeat(5,minmax(0,1fr))}
+.portalDesk main .sellWork .invoiceFields :is(input,select){padding-inline:7px;font-size:13px;min-width:0}
+.portalDesk main .sellWork .saleOptions:empty{display:none}
+.portalDesk main .sellWork{grid-template-columns:minmax(310px,1fr) minmax(0,2fr) auto}
+.portalDesk main .sellWork .paymentBox{display:grid;align-content:center;gap:4px}
+.portalDesk main .paySwitch{display:flex;gap:4px}
+.portalDesk main .paySwitch button{flex:1;min-height:26px;height:28px;padding:2px 7px;font-size:13px;margin:0}
+.portalDesk main .paymentBox output{font-weight:600;font-size:13px}
+.portalDesk main .buyWork .adjustments{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.portalDesk main .buyWork .adjustments label{flex:1 1 105px;margin:0}
+.portalDesk main .buyWork .adjustments .checkline{display:flex;align-items:center;gap:5px}
+.portalDesk main .buyWork .adjustments .checkline input{width:16px;height:16px;min-height:0;margin:0}
+.portalDesk main .sellWork .itemColumns,.portalDesk main .buyWork .buyline{background:#f1f5f9;padding:5px 7px;border-radius:5px}
+.portalDesk main .sellWork .itemColumns label,.portalDesk main .buyWork .buyline label{color:#475569;font-weight:600}
+.portalDesk main .sellWork .itemColumns input,.portalDesk main .buyWork .buyline input{background:white}
+@media(max-width:980px){
+.portalDesk main .sellWork .invoiceFields,.portalDesk main .sellWork .invoiceFields:has(input[type=hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}
+.portalDesk main .sellWork .paymentBox{grid-column:1/-1;margin-bottom:5px}
+.portalDesk main .sellWork .saleSummary{grid-column:1/3}
+}
+
+.portalDesk main .buyWork fieldset,.portalDesk main .buyWork .purchase-form,.portalDesk main .buyWork .buyline{min-width:0}
+.portalDesk main .buyWork .purchaseDates:has(.openPrevious){grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+.portalDesk main .buyWork .purchaseTotal{margin:0 auto 0 0}
+.portalDesk main .buyWork .purchase-form>.actions{min-height:32px}
+.portalDesk main .sellWork .paymentBox .payAmount{display:flex;align-items:center;gap:8px}
+.portalDesk main .sellWork .paymentBox .payAmount input{flex:1;height:25px;min-height:25px;padding:2px 7px;margin:0}
+.portalDesk main .sellWork fieldset>article:nth-child(3) .itemColumns{grid-template-columns:1.8fr 1.2fr .9fr repeat(2,minmax(86px,1fr)) .7fr .85fr .6fr 1.1fr .85fr .85fr 1fr auto;gap:6px}
+.portalDesk main .sellWork .itemColumns :is(input,select){padding-inline:5px;min-width:0;font-size:13px}
+.portalDesk main .sellWork .itemColumns label{font-size:12px}
+@media(max-width:1150px){.portalDesk main .sellWork fieldset>article:nth-child(3) .itemColumns{grid-template-columns:1.55fr 1.1fr .9fr 82px 82px .75fr .85fr .65fr 1fr .75fr .75fr .9fr auto;gap:4px}
+.portalDesk main .sellWork .itemColumns button{padding-inline:7px}}
+@media(max-width:980px){.portalDesk main .sellWork fieldset>article:nth-child(3) .itemColumns{grid-template-columns:repeat(5,minmax(0,1fr))}}
+
+.portalDesk main .buyWork .purchase-form,.portalDesk main .buyWork .purchase-form fieldset{width:100%;max-width:100%;min-inline-size:0;margin-inline:0}
+@media screen and (max-height:670px){
+.portalDesk main .buyWork .purchase-form article,.portalDesk main .buyWork .purchaseHeader{padding-block:4px;margin-bottom:4px}
+.portalDesk main .buyWork .purchaseHeader p{font-size:12px}
+}
+
+.portalDesk main .buyWork .receiptChoice{flex:1;min-width:200px}
+.portalDesk main .buyWork .receiptChoice label,.portalDesk main .sellWork .settlementLine .method label{display:flex;align-items:center;gap:5px;margin:0;white-space:nowrap}
+.portalDesk main .buyWork .receiptChoice input,.portalDesk main .sellWork .method input[type=checkbox],.portalDesk main .sellWork .settlementLine .checkline input{width:14px;height:14px;min-height:0;flex:none;margin:0;accent-color:#103960}
+.portalDesk main .sellWork .settlementLine{display:flex;flex-wrap:nowrap;gap:9px;overflow:auto}
+.portalDesk main .sellWork .settlementLine>label,.portalDesk main .sellWork .method{flex:1 1 0;min-width:88px;max-width:none;white-space:nowrap}
+.portalDesk main .sellWork .settlementLine .checkline{flex:0 0 auto;min-width:0}
+.portalDesk main .sellWork .method input[type=number]{width:100%;margin-bottom:0}
+.portalDesk main .sellWork .method input:disabled{background:#edf1f6}
+.portalDesk main .sellWork .saleSummary{grid-column:1/3}
+.portalDesk main .sellWork .entryLines input[type=number]{width:70px}
+@media(max-width:1150px){.portalDesk main .sellWork .settlementLine label{font-size:12px}.portalDesk main .sellWork .settlementLine{gap:6px}}
+
+.portalDesk main .buyWork .buyline:has([name^=itemDiscount]){gap:5px}
+.portalDesk main .buyWork .buyline:has([name^=itemDiscount]) :is(.nameLookup,.purchaseBatch){flex:2 1 140px;min-width:126px}
+.portalDesk main .buyWork .buyline:has([name^=itemDiscount]) button{padding-inline:6px;font-size:12px}
+.portalDesk main .buyWork .buyline:has([name^=itemDiscount])>label:not(.purchaseBatch){flex:1 1 72px;min-width:65px;font-size:12px}
+.portalDesk main .buyWork .buyline:has([name^=itemDiscount])>label:has([name^=purchaseGst]){flex:0 0 50px;min-width:50px}
+
+.portalDesk main .buyWork .settlementLine{flex-wrap:nowrap;gap:7px;overflow-x:auto}
+.portalDesk main .buyWork .settlementLine>label,.portalDesk main .buyWork .method{flex:1 1 0;min-width:86px;white-space:nowrap}
+.portalDesk main .buyWork .settlementLine .checkline{flex:0 0 auto}
+.portalDesk main .buyWork .method label{display:flex;align-items:center;gap:5px}
+.portalDesk main .buyWork .method input[type=checkbox]{width:14px;height:14px;min-height:0;margin:0;accent-color:#103960}
+.portalDesk main .buyWork .method input[type=number]{width:100%;margin-bottom:0}
+.portalDesk main .buyWork .method input:disabled{background:#edf1f6}
+.portalDesk main .buyWork .purchaseBreakdown{display:flex;flex-wrap:wrap;gap:6px 25px;font-size:14px;justify-content:flex-end}
+.portalDesk main .buyWork .purchaseBreakdown strong{color:#103960}
+.portalDesk main .buyWork .buyline:has([name^=itemDiscount])>label:has([name^=onHand]){flex:0 0 76px}
+@media(max-width:1150px){.portalDesk main .buyWork .settlementLine label{font-size:12px}}
+
+.portalDesk main .sellWork .itemColumns :is([name=saleMade],[name=saleExpiry]){font-size:12px;padding-inline:3px}
+.portalDesk main .sellWork fieldset>article:nth-child(3) .itemColumns:has([name=addgst]) button{align-self:end}
+@media(min-width:981px){.portalDesk main .sellWork .itemColumns button[data-add]{grid-column:-2}}
+
+@media screen and (min-width:1280px){
+.portalDesk main .buyWork .buyline:has([name^=sellingRate]){flex-wrap:nowrap;gap:5px}
+.portalDesk main .buyWork .buyline:has([name^=sellingRate])>label:not(.purchaseBatch){flex-basis:64px;min-width:57px}
+.portalDesk main .buyWork .buyline:has([name^=sellingRate])>label:has([name^=purchaseMade],[name^=purchaseExpiry]){min-width:84px}
+.portalDesk main .buyWork .buyline:has([name^=sellingRate]) input{padding-inline:4px}
+.portalDesk main .buyWork .buyline:has([name^=sellingRate]) button{white-space:nowrap}
+}
+
+.portalDesk main .entryWork :is(.supplierHeading,.linkedCustomer){display:flex;align-items:center;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}
+.portalDesk main .entryWork .supplierHeading{margin-bottom:4px}
+.portalDesk main .entryWork .supplierHeading h3{margin:0}
+.portalDesk main .entryWork .previousBalance{display:inline-block;padding:3px 9px;border-radius:5px;font-size:13px;line-height:18px;font-weight:600;font-variant-numeric:tabular-nums;background:#e9f7ef;color:#166534}
+.portalDesk main .entryWork .previousBalance.payable{background:#fff4dc;color:#92400e}
+.portalDesk main .entryWork .previousBalance.receivable{background:#e8f0ff;color:#174b88}
+
+.portalDesk main .entryWork small.previousRate{display:block;color:#076451;font-weight:600;margin:2px 0;overflow-wrap:anywhere}
+
+.portalDesk main .sellWork .profitBar{display:flex;grid-column:1/-1;align-items:center;flex-wrap:wrap;gap:4px 18px;padding:4px 12px}
+.portalDesk main .sellWork .profitBar label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.portalDesk main .sellWork .profitBar small{margin:0}
+.portalDesk main .sellWork .profitFigure{color:#076451;font-weight:600}
+.portalDesk main .sellWork .negativeProfit,.portalDesk main .sellWork .missingCost{color:#a03118}
+.profitPreview{font-size:12px;margin-top:5px}
+@media print{.profitBar,.profitFigure,.profitPreview{display:none!important}}
+
+.portalDesk main .sellWork .salesTools{display:flex;grid-column:1/-1;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px}
+.portalDesk main .sellWork .salesTools .profitBar{padding:0 6px;gap:4px 12px}
+.portalDesk main .sellWork .salesTools .profitBar input{width:15px;height:15px;min-height:0;margin:0}
+
+.portalDesk main .sellWork .collectPrevious{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin-top:5px;font-size:13px}
+.portalDesk main .sellWork .collectPrevious label{display:flex;gap:6px;align-items:center;white-space:nowrap}
+.portalDesk main .sellWork .collectPrevious :is(input[type=number],select){width:112px}
+.portalDesk main .sellWork .collectPrevious input[type=checkbox]{width:16px;height:16px;min-height:0;margin:0}
+.collectPrevious strong,.collectionReview strong{color:#076451}
+.collectPrevious [role=alert]{color:#a03118}
+
+.home .operations{margin:0 0 18px}
+.home .operations .metrics{margin:0 0 12px}
+.home .operations .metrics article{padding:16px}
+.home .operations .profitSwitch{padding:3px 7px;min-height:26px;font-size:12px}
+.workAlerts{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin:8px 0}
+.workAlerts details{flex:1;min-width:200px;background:white;border:1px solid #dbe3eb;border-radius:8px;max-height:230px;overflow:auto}
+.workAlerts summary,.accountShare summary{cursor:pointer;font-weight:600;padding:10px 12px}
+.workAlerts details>div,.workAlerts details p{font-size:13px;padding:6px 12px;border-top:1px solid #edf1f5}
+.workAlerts details button{margin:5px}
+.operations>small,.profitTrend small{color:#526579}
+.profitTrend{margin-top:12px}
+.profitMonths{display:grid;grid-template-columns:repeat(12,minmax(78px,1fr));overflow:auto;gap:4px;text-align:center;padding-bottom:10px}
+.profitMonths small{display:block;overflow-wrap:anywhere;font-size:12px}
+.profitPlot{height:112px;position:relative;background:linear-gradient(transparent 49%,#cbd5e1 49%,#cbd5e1 50%,transparent 50%)}
+.profitPlot i{position:absolute;left:30%;width:40%;background:#148361;border-radius:3px}
+.accountShare{margin:12px 0;border:1px solid #dbe3eb;border-radius:8px;padding:6px 14px}
+.accountShare textarea{width:100%;font:inherit}
+.accountShare label{display:block;margin:8px 0}
+
+.home{background:#f4f7f6;font-variant-numeric:tabular-nums}
+.home header{padding-block:10px}
+.home main{padding-top:18px}
+.home small{font-weight:500;letter-spacing:0}
+.home article,.home details{border:1px solid #dde6e3;border-radius:12px;box-shadow:0 2px 5px #103e3205}
+.dashTitle,.launch,.jump,.dashHeading,.metricTitle,.metricFoot,.chartKey,.recentBill{display:flex;align-items:center;gap:10px}
+.dashTitle,.dashHeading{justify-content:space-between}
+.dashTitle{margin-bottom:15px;flex-wrap:wrap}
+.home h2{font-size:22px;letter-spacing:-.5px;margin:0 0 8px}
+.dashTitle h2{margin:0}
+.dashTitle p{font-size:13px;margin:3px 0 0}
+.launch{position:relative}
+.launch button,.jump,.workAlerts>button{min-height:38px;padding:8px 13px;font-size:13px;gap:7px}
+.launch>button:last-of-type{background:#087450;color:#fff}
+.jump{border:1px solid #d8e1df;background:white;border-radius:9px;color:#526579}
+.jump:focus-within{outline:2px solid #11815b}
+.jump input{border:none;background:white;outline:none!important;width:115px;padding:0;height:20px;min-height:0;font-size:13px}
+.jump kbd{font-size:11px;background:#eff4f2;padding:2px 4px;border-radius:4px}
+.jumpList{position:absolute;top:calc(100% + 6px);right:0;width:270px;background:white;box-shadow:0 10px 36px #14382b26;border:1px solid #d8e1df;border-radius:12px;padding:6px;z-index:10;max-height:56vh;overflow:auto}
+.jumpList.search{left:0}.jumpList.buy{right:125px}
+.jumpList button,.dashHeading button{justify-content:space-between;background:transparent;color:#155a44}
+.jumpList button{width:100%}.jumpList button:hover,.jumpList button:focus-visible{background:#e8f6ef}
+.home .metrics,.home .charts,.home .modules{gap:14px}
+.home .operations .metrics article{padding:14px 18px 11px}
+.home .metrics article:first-child{background:linear-gradient(120deg,#0b473b,#09694f);color:#d5f8e8;border-color:#0b5943}
+.home .metrics article:first-child strong,.home .metrics article:first-child b{color:white}
+.home .metrics svg{background:none;color:inherit;float:none;width:17px;height:17px;padding:0;border-radius:0}
+.metricTitle{font-size:14px;font-weight:600;gap:7px}
+.home .metrics article:nth-child(2) .metricTitle{color:#6050a7}
+.home .metrics article:nth-child(3) .metricTitle{color:#166693}
+.home .metrics article:nth-child(4) .metricTitle{color:#9a540e}
+.home .metrics strong{font-size:clamp(20px,1.8vw,27px);margin:6px 0 10px;letter-spacing:-.6px}
+.metricFoot{min-height:30px;padding-top:7px;border-top:1px solid #879e963b;font-size:13px;gap:5px;flex-wrap:wrap}
+.metricFoot b{margin-left:auto;color:#1e3343;overflow-wrap:anywhere}
+.metricFoot button{background:none;color:#355f74;padding:2px;min-height:0}
+.home .workAlerts{display:grid;grid-template-columns:1fr 1fr 1.25fr auto;gap:10px;align-items:start;margin-bottom:6px}
+.workAlerts details{min-width:0;max-height:300px}
+.workAlerts summary{display:flex;gap:8px;align-items:center;font-size:13px;font-weight:600;position:sticky;top:0;background:white;z-index:1}
+.workAlerts summary:after{content:"";border:solid #73847e;border-width:0 1.5px 1.5px 0;padding:3px;transform:rotate(45deg);margin-left:auto}
+.workAlerts [open] summary:after{transform:rotate(225deg)}
+.workAlerts summary svg{color:#236d77;flex-shrink:0}
+.workAlerts details:nth-child(2) svg{color:#b66b14}
+.workAlerts details:nth-child(3) svg{color:#be4637}
+.filterStock{position:sticky;top:37px;background:white;display:flex;flex-wrap:wrap;gap:4px}
+.filterStock>*{flex:1;min-width:90px;font-size:12px;padding:6px}
+.home .operations>small{font-size:12px}
+.home .operations{margin-bottom:12px}
+.home .charts{grid-template-columns:1.6fr 1fr;margin-bottom:16px}
+.home .charts article{padding:15px 18px}
+.dashHeading h3{margin:0;font-size:16px}
+.dashHeading span,.dashHeading button{font-size:12px;padding:0;min-height:22px;gap:4px}
+.dashHeading button svg{height:14px;width:14px}
+.chartKey{font-size:12px;margin:10px 0;flex-wrap:wrap}
+.chartKey span:before{content:"";display:inline-block;background:#12966c;width:9px;height:9px;border-radius:2px;margin-right:5px}
+.chartKey span:last-child:before{background:#8771cf}
+.tradePlot{display:grid;grid-template-columns:repeat(12,1fr);gap:2px}
+.tradePlot button{display:block;font-size:12px;padding:0 0 3px;color:#546670;background:none;font-weight:500;border-radius:5px}
+.tradePlot button.current,.tradePlot button:hover{background:#edf6f2;color:#096548}
+.tradePlot span{display:block;position:relative;height:132px;background:repeating-linear-gradient(#dfebe7 0 1px,transparent 1px 25%);border-bottom:1px solid #c1d4cd;margin-bottom:7px}
+.tradePlot i{position:absolute;right:53%;width:28%;max-width:20px;background:#12966c;border-radius:3px 3px 0 0}
+.tradePlot i+i{left:53%;background:#8771cf}
+.recentBill{font-size:13px;border-bottom:1px solid #edf1f4;padding:7px 0;min-height:44px}
+.recentBill:last-child{border:0}
+.recentBill div{flex:1;min-width:0}
+.recentBill small,.recentBill span{color:#637185;font-size:12px;display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.home .modules h3 svg{width:32px;height:32px;padding:7px}
+.home .modules button{padding:6px 8px}
+@media(max-width:1050px){.home .workAlerts{grid-template-columns:1fr 1fr}.launch{gap:6px}.home .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.home .charts{grid-template-columns:1.25fr 1fr}.jump kbd{display:none}.home .portalBrand strong{font-size:16px}}
+
+.home .metrics .metricTitle svg,.home .metricFoot button svg{margin:0;align-self:center}
+.home .metricFoot{height:auto;min-height:33px}
+.home .metrics article{display:flex;flex-direction:column}
+.home .metricFoot{margin-top:auto}
+.home .metrics strong{margin-bottom:8px}
+
+.portalDesk main .entryWork .billCaution{background:#fff7e5;border:1px solid #eac171;border-left:4px solid #b65d07;border-radius:6px;color:#804006;padding:8px 12px;margin:6px 0;font-weight:600}
+.entryWork .marginTools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0}
+.portalDesk main .entryWork .marginTools label{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.portalDesk main .entryWork .marginTools input{width:82px}
+.entryWork .sellingField{min-width:0}
+.portalDesk main .entryWork button.useRate{background:#e1f5ec;color:#075c44;padding:3px 7px;min-height:24px;height:auto;font-size:12px;margin-top:3px;white-space:normal}
+.entryWork .itemRateField,.entryWork .buyRateField{min-width:0}
+.portalDesk main .entryWork .rateHistory button{background:transparent;color:#076451;font-size:12px;padding:3px 0;border:0;height:auto;min-height:0;text-decoration:underline;white-space:normal}
+.entryWork .rateHistory span{display:block;background:#f1faf6;padding:4px;border-radius:4px}
+.entryWork .rateHistory span small{display:block;overflow-wrap:anywhere;white-space:normal;padding:3px 0}
+.portalDesk main .buyWork .buyline>:is(.sellingField,.buyRateField){flex:1 1 88px;min-width:80px}
+.entryWork :is(.sellingField,.buyRateField,.itemRateField){display:flex;flex-direction:column;align-self:end}
+.entryWork :is(.sellingField,.buyRateField,.itemRateField)>label{order:1;min-width:0}
+.entryWork :is(.sellingField,.buyRateField,.itemRateField) input{width:100%;min-width:0}
+
+.portalDesk main .stockReviewTabs{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px}
+.portalDesk main .stockReviewTabs button{font-size:14px;padding:8px 13px}
+.portalDesk main .stockReview .entryGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:12px 0}
+.portalDesk main .stockReview .actions input{max-width:260px}
+.portalDesk main .stockReview td input{width:112px;min-height:34px;padding:4px 7px}
+@media screen{
+.portalDesk main .stockReview .stocktable{max-height:55vh;overflow:auto}
+.portalDesk main .stockReview th{position:sticky;top:0;background:#f1f5f9;z-index:1}
+.portalDesk main .stockReview td{padding:8px 10px}
+}
+
+.portalDesk main .accountPanel{padding:12px 16px;background:#f1f8f4;border:1px solid #c7e5d5;border-radius:10px;margin:12px 0}
+.portalDesk main .noteGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:10px;margin:14px 0}
+.portalDesk main .noteGrid input{width:100%;min-width:0}
+.portalDesk main .bankLines{max-height:42vh;overflow:auto}
+.portalDesk main .bankLines input[type=checkbox]{height:18px;width:18px}
+.portalDesk main .bankLines th{position:sticky;top:0;background:#f1f5f9}
+
+.home .businessPulse{margin:16px 0 18px;border:1px solid #c7e2d8;background:linear-gradient(115deg,#e4f4ec,#f3f8f5 64%,#ecf2fb);border-radius:16px;padding:16px 18px;color:#113d36}
+.home .pulseHeader{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.home .pulseHeader h3{margin:4px 0 0;font-size:19px}
+.home .pulseHeader small{font-weight:750;font-size:11px;letter-spacing:1.5px;color:#276c59}
+.home .pulseHeader select{width:auto;max-width:100%;font-size:14px;padding:7px 12px;background:white;border-radius:8px;border:1px solid #b9d6cc}
+.home .pulseGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.home .pulseGrid button{min-width:0;background:white;color:#172b40;display:flex;flex-direction:column;align-items:stretch;text-align:left;justify-content:flex-start;gap:5px;border-radius:10px;padding:12px 14px;border:1px solid #dae6e1;height:auto;white-space:normal}
+.home .pulseGrid button:hover,.home .pulseGrid button:focus-visible{border-color:#118161;box-shadow:0 3px 9px #153f3214}
+.home .pulseGrid button span{display:flex;gap:7px;align-items:center;color:#16634f;font-size:13px;font-weight:650}
+.home .pulseGrid button svg{flex:none;margin:0}
+.home .pulseGrid button svg:last-child{margin-left:auto}
+.home .pulseGrid button strong{font-size:18px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.home .pulseGrid button small{font-size:12px;color:#51647a;font-weight:450;overflow-wrap:anywhere}
+.portalDesk main .advancedReport .actions :is(input,select){width:auto;max-width:100%}
+.portalDesk main .advancedReport .analysisGrid td:not(:first-child){font-variant-numeric:tabular-nums;text-align:right}
+.portalDesk main .advancedReport .analysisGrid th:not(:first-child){text-align:right}
+.portalDesk main .advancedReport .analysisGrid tr:nth-child(even){background:#f5f9f7}
+@media(max-width:1120px){.home .pulseGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:550px){.home .pulseGrid{grid-template-columns:minmax(0,1fr)}}
+
+.billBody{max-width:184mm;margin:14px auto;color:#13293b;font-variant-numeric:tabular-nums}
+.halfSheet .billBody{max-width:134mm}
+.thermal .billBody{max-width:72mm}
+.billSheet .billBrand,.billSign{display:flex;align-items:center;gap:3mm;padding:3mm 0;margin:2mm 0;border-block:1px solid;break-inside:avoid}
+.billSheet .billBrand{border-top:3px solid #12634e}
+.billBrand img{width:16mm;height:16mm;object-fit:contain}
+.billBrand div:last-child,.billSign p:last-child{margin-left:auto;text-align:right}
+.billSheet .billBody :is(p,h2,h3){margin-block:1mm;line-height:1.35;color:inherit}
+.billSheet .billBody h2{font-size:1.4em}
+.billSheet .billBody h3{font-size:1.2em}
+.billSheet .billBody table{font-size:inherit;border-collapse:collapse;margin-top:3mm;table-layout:fixed}
+.billSheet:not(.thermal) .billBody :is(td,th){padding:1.6mm 1mm;white-space:normal;vertical-align:top;text-align:right;overflow-wrap:anywhere}
+.billSheet:not(.thermal) .billBody :is(td,th):first-child{width:28%;text-align:left}
+.billSheet:not(.thermal) .billBody :is(td,th):nth-child(6){width:17%}
+.billSheet .billBody th{background:#e9f3ee;color:#16432f;border-block:1px solid}
+.billSheet .billBody .invoiceTotals{font-size:inherit;max-width:none;margin:3mm 0;gap:0 5mm}
+.billSheet .billBody .invoiceTotals>div{background:none;padding:1mm 0}
+.billSheet .billBody .invoiceTotals>.billGrand{font-weight:bold;border-block:1.5px solid}
+.billSign{border-bottom:none;align-items:flex-end}
+.billSign svg{width:30mm;height:30mm;flex:none}
+.billSign p:last-child{border-top:1px solid;padding-top:1mm;margin-top:9mm}
+.thermal .billBody :is(.billBrand,.billSign){display:block;text-align:center;padding:1mm 0}
+.thermal .billBrand div:last-child,.thermal .billSign p:last-child{text-align:center}
+.thermal .billBody td[data-label]::before{content:attr(data-label)}
+.thermal .billBody td[data-label]{text-align:right}
+.thermal .billBody .invoiceTotals>div{padding:0}
+.billSheet[lang=te] .billBody,.billSheet[lang=te] .billBody *{font-family:"Nirmala UI",Gautami,sans-serif;line-height:1.55}
+@media print{
+ @page halfInvoice{size:A5 portrait;margin:7mm}
+ .saleCopy.halfSheet{page:halfInvoice}
+ .billSheet .billBody{font-size:9pt;margin:0 auto;color:black}
+ .billSheet .billBody :is(p,.identity,.customNote){font-size:inherit}
+ .billSheet .billBody .saleScroll{overflow:visible}
+ .halfSheet .billBody{font-size:8pt}
+ .billSheet.halfSheet .billBody :is(td,th){padding:1mm .5mm}
+ .billSheet .row strong{font-size:8pt}
+}
+
+@media print{
+ html:has(.billSheet),body:has(.billSheet){background:white!important}
+ .billSheet .billBody .customNote{padding:1mm 0;margin:1mm auto}
+ .billSheet.thermal .invoiceTotals>.billZero{display:none}
+ .thermal .billBody .billBrand{display:grid;grid-template-columns:auto 1fr;gap:1mm;align-items:center;margin:1mm 0}
+ .thermal .billBrand img{width:10mm;height:10mm;grid-row:1/3}
+ .thermal .billBrand div{grid-column:2;margin:0}
+ .thermal .billBody :is(h2,h3,p){margin:0 auto}
+ .thermal .billBody .billSign{display:grid;grid-template-columns:auto 1fr;gap:1mm;margin:1mm 0;align-items:center}
+ .thermal .billSign p:last-child{grid-column:1/-1;margin:5mm 0 0}
+ .thermal .billBody .invoiceTotals{margin:1mm 0}
+}

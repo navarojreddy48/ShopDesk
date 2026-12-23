@@ -1,0 +1,282 @@
+import {collect} from './collections'
+import {priorClosing} from './closing'
+import {hsnMarker,hsnChanges,applyHsn} from './hsn'
+import {masters,migrateMaster,writeMaster,related} from './master'
+import {reviews,postTax,migrateTax} from './tax'
+import {cashEntries,postCash,migrateCash} from './cash'
+import {DatabaseSync} from 'node:sqlite'
+import {hashSync,verifySync,Algorithm} from '@node-rs/argon2'
+import {z} from 'zod'
+import type {View,Result,Command} from '../shared/types'
+const name=z.string().trim().regex(/^[a-zA-Z0-9._-]{3,40}$/).toLowerCase()
+const password=z.string().min(4).max(128).refine(s=>s.trim().length>=4)
+const shop=z.string().trim().min(2).max(80)
+const hash=(s:string)=>hashSync(s,{algorithm:Algorithm.Argon2id,memoryCost:32768,timeCost:3,parallelism:1})
+import {billCopies,copySchema,writeCopy,Recovery,Notice,profile,upgrade,integrity,year,businessForm,writeDetails,scan} from './recovery'
+import {migrateStock,stock,writeStock} from './inventory'
+import {migrateBook,book,writeBook} from './parties'
+import {migratePurchases,purchases,postPurchase} from './purchases'
+import {migrateSales,sales,postSale} from './sales'
+import {migrateEvents,entries,writeEvent} from './settlement'
+export class Store{
+ private db:DatabaseSync
+ readonly recovery:Recovery
+ private current=''
+ private dummy=hash('temporary dummy value')
+ constructor(path:string,private vault?:Pick<typeof import('electron').safeStorage,'isEncryptionAvailable'|'encryptString'|'decryptString'>){
+  this.db=new DatabaseSync(path)
+  this.db.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=3000;')
+  const version=this.db.prepare('PRAGMA user_version').get()!.user_version
+  this.recovery=new Recovery(this.db,path+'.backups',vault)
+  if(Number(version)<=11)this.db.exec('CREATE TABLE IF NOT EXISTS entry_drafts(scope TEXT, request TEXT, payload BLOB NOT NULL, PRIMARY KEY(scope,request)) STRICT; CREATE TABLE IF NOT EXISTS purchase_adjustments(document INTEGER PRIMARY KEY REFERENCES purchase_docs(id) ON DELETE CASCADE,data TEXT NOT NULL) STRICT; CREATE TABLE IF NOT EXISTS bill_copies(period INTEGER,id TEXT,ref TEXT,data TEXT NOT NULL,PRIMARY KEY(period,id,ref)) STRICT; CREATE TABLE IF NOT EXISTS local_access(id INTEGER PRIMARY KEY CHECK(id=1), token BLOB NOT NULL) STRICT; CREATE TABLE IF NOT EXISTS business_secret(id INTEGER PRIMARY KEY CHECK(id=1), sealed BLOB NOT NULL) STRICT; CREATE TABLE IF NOT EXISTS customer_secrets(party INTEGER PRIMARY KEY REFERENCES parties(id) ON DELETE CASCADE,sealed BLOB NOT NULL) STRICT')
+  if(version===11)return
+  if(version===10){migrateMaster(this.db);return}
+  if(version===9){migrateTax(this.db);migrateMaster(this.db);return}
+  if(version===8){migrateCash(this.db);migrateTax(this.db);migrateMaster(this.db);return}
+  if(version===7){migrateEvents(this.db);migrateCash(this.db);migrateTax(this.db);migrateMaster(this.db);return}
+  if(version===6){migrateSales(this.db);migrateEvents(this.db);migrateCash(this.db);migrateTax(this.db);migrateMaster(this.db);return}
+  if(version===5){migratePurchases(this.db);migrateSales(this.db);migrateEvents(this.db);migrateCash(this.db);migrateTax(this.db);migrateMaster(this.db);return}
+  if(version===4){migrateBook(this.db);migratePurchases(this.db);migrateSales(this.db);migrateEvents(this.db);migrateCash(this.db);migrateTax(this.db);migrateMaster(this.db);return}
+  if(version===3){migrateStock(this.db);migrateBook(this.db);migratePurchases(this.db);migrateSales(this.db);migrateEvents(this.db);migrateCash(this.db);migrateTax(this.db);migrateMaster(this.db);return}
+  if(version===2){upgrade(this.db);migrateStock(this.db);migrateBook(this.db);migratePurchases(this.db);migrateSales(this.db);migrateEvents(this.db);migrateCash(this.db);migrateTax(this.db);migrateMaster(this.db);return}
+  if(version!==0&&version!==1){this.db.close();throw Error('Unknown database version')}
+  this.db.exec('BEGIN IMMEDIATE')
+  try{
+   this.db.exec('CREATE TABLE workspace(id INTEGER PRIMARY KEY CHECK(id=1),shop TEXT NOT NULL,name TEXT NOT NULL,digest TEXT NOT NULL)')
+   if(version===0){
+    this.db.exec('CREATE TABLE audit(id INTEGER PRIMARY KEY,time TEXT DEFAULT CURRENT_TIMESTAMP,actor TEXT NOT NULL,action TEXT NOT NULL)')
+   }else{
+    // Keep the original profile records outside the active sign-in path.
+    const existing=this.db.prepare('SELECT shop FROM settings').get()
+    if(existing){
+     const owner=this.db.prepare("SELECT name,digest FROM users WHERE role='Administrator' AND enabled=1 ORDER BY rowid LIMIT 1").get()
+     if(!owner)throw Error('No active workspace owner')
+     this.db.prepare('INSERT INTO workspace VALUES(1,?,?,?)').run(existing.shop,owner.name,owner.digest)
+    }
+    this.db.exec('ALTER TABLE users RENAME TO archived_users_v1; ALTER TABLE settings RENAME TO archived_settings_v1; ALTER TABLE throttle RENAME TO archived_throttle_v1')
+   }
+   this.db.exec('PRAGMA user_version=2; COMMIT')
+  }catch(e){this.db.exec('ROLLBACK');this.db.close();throw e}
+  upgrade(this.db);migrateStock(this.db);migrateBook(this.db);migratePurchases(this.db);migrateSales(this.db);migrateEvents(this.db);migrateCash(this.db);migrateTax(this.db);migrateMaster(this.db)
+ }
+ openLocal(){
+  const row=this.db.prepare('SELECT name,digest,token FROM workspace JOIN local_access USING(id)').get()
+  if(!row||!this.vault)return
+  try{
+   if(!this.vault.isEncryptionAvailable())return
+   const saved=JSON.parse(this.vault.decryptString(Buffer.from(row.token as Uint8Array)))
+   if(saved.id!==this.workspaceId()||saved.digest!==row.digest||saved.name!==row.name)return
+   this.recovery.resume(saved.key)
+   this.current=String(row.name)
+   this.audit('Opened with Windows account')
+  }catch{this.lock()}
+ }
+ reconcileHsn(open:()=>ReturnType<typeof import('./legacy').originalReader>){
+  if(!this.current||this.db.prepare("SELECT 1 FROM audit WHERE action LIKE ?").get(hsnMarker+'%'))return false
+  if(!this.db.prepare("SELECT 1 FROM master_details WHERE kind='product' AND json_extract(snapshot,'$.period') IS NOT NULL").get())return false
+  const reader=open()
+  try{
+   this.db.exec('BEGIN IMMEDIATE')
+   const changes=hsnChanges(this.db,reader)
+   if(changes.length)this.recovery.save('safety')
+   applyHsn(this.db,changes)
+   this.db.exec('COMMIT')
+   return !!changes.length
+  }finally{
+   if(this.db.isTransaction)this.db.exec('ROLLBACK')
+   reader.close()
+  }
+ }
+ workspaceId(){return String(this.db.prepare('SELECT identity FROM profile WHERE id=1').get()!.identity)}
+ entryDraft(scope:string,request:string,data?:string){
+  if(!this.current||typeof scope!=='string'||scope.length>256||typeof request!=='string'||request.length>100||!this.vault?.isEncryptionAvailable())throw Error()
+  const year=this.db.prepare('SELECT active FROM profile').get()?.active
+  if(!year||!scope.startsWith(year+'/'))throw Error()
+  if(data===undefined&&scope===year+'/held'&&request==='summary'){
+   const counts:Record<string,number>={}
+   for(const row of this.db.prepare('SELECT scope,payload FROM entry_drafts WHERE scope LIKE ?').all(year+'/%')){
+    const key=String(row.scope).slice(5)
+    if(!/^(sale\/(pos|[FPSO][RW])|purchase\/(all|Fertilizer|Seed|Pesticide)\/Bill)$/.test(key))continue
+    if(JSON.parse(this.vault.decryptString(Buffer.from(row.payload as Uint8Array))).held)counts[key]=(counts[key]||0)+1
+   }
+   return JSON.stringify(counts)
+  }
+  if(data===undefined){
+   if(request==='list'){
+    const rows=this.db.prepare('SELECT payload FROM entry_drafts WHERE scope=? ORDER BY rowid DESC').all(scope)
+    return JSON.stringify(rows.map(row=>JSON.parse(this.vault!.decryptString(Buffer.from(row.payload as Uint8Array)))))
+   }
+   const row=this.db.prepare('SELECT payload FROM entry_drafts WHERE scope=? ORDER BY rowid DESC LIMIT 1').get(scope)
+   return row?this.vault.decryptString(Buffer.from(row.payload as Uint8Array)):''
+  }
+  if(typeof data!=='string'||data.length>2000000||!request)throw Error()
+  if(data)this.db.prepare('INSERT OR REPLACE INTO entry_drafts VALUES(?,?,?)').run(scope,request,this.vault.encryptString(data))
+  else this.db.prepare('DELETE FROM entry_drafts WHERE scope=? AND request=?').run(scope,request)
+  return ''
+ }
+ close(){this.lock();this.db.close()}
+ lock(){this.current='';this.recovery.clear()}
+ private audit(action:string){this.db.prepare('INSERT INTO audit(actor,action) VALUES(?,?)').run(this.current||'Signed out',action)}
+ private view():View{
+  const config=this.db.prepare('SELECT shop,name FROM workspace').get() as {shop:string,name:string}|undefined
+  if(!config)return {first:true}
+  if(this.current!==config.name)return {first:false}
+  const events=this.db.prepare('SELECT time,actor,action FROM audit ORDER BY id DESC LIMIT 30').all() as View['events']
+  const info=profile(this.db),catalog=stock(this.db),directory=book(this.db),extra=masters(this.db)
+  const other=extra.details.filter(x=>x.period&&x.period!==info.active)
+  if(other.length){
+   const products=new Set(other.filter(x=>x.kind==='product').map(x=>x.id))
+   const parties=new Set(other.filter(x=>x.kind==='party').map(x=>x.id))
+   catalog.products=catalog.products.filter(x=>!products.has(x.id))
+   catalog.lots=catalog.lots.filter(x=>!products.has(x.product))
+   directory.people=directory.people.filter(x=>!parties.has(x.id))
+   extra.details=extra.details.filter(x=>!x.period||x.period===info.active)
+  }
+  return {priorClosing:info.active?priorClosing(this.db,info.active):{},copies:billCopies(this.db).filter(c=>c.period===info.active),automatic:!!this.db.prepare('SELECT 1 FROM local_access').get(),protectedIds:this.db.prepare('SELECT party FROM customer_secrets').all().map(r=>Number(r.party)),first:false,shop:config.shop,me:{name:config.name},events,masters:extra,tax:reviews(this.db),cash:cashEntries(this.db),settlements:entries(this.db),sales:sales(this.db),purchases:purchases(this.db),book:directory,inventory:catalog,profile:info,backups:this.recovery.list()}
+ }
+ private verify(user:string,secret:string){
+  const row=this.db.prepare('SELECT digest FROM workspace WHERE name=?').get(user)
+  if(!verifySync(String(row?.digest??this.dummy),secret)||!row){
+   this.audit('Authentication failed')
+   throw new Notice('Check your username and password.')
+  }
+ }
+ dispatch(cmd:Command,input?:unknown,selectedPath?:string):Result{
+  const before=this.current
+  try{
+   const v=this.view()
+   if(cmd==='status')return {view:v}
+   if(cmd==='logout'){if(v.me)this.audit('Signed out');this.lock();return {view:this.view()}}
+   if(cmd==='cancel'){this.recovery.cancel();return {view:v}}
+   if(v.me||v.first){
+    if(cmd==='preview'||cmd==='external'){
+     const a=z.strictObject({file:z.string().optional(),password:z.string().min(1).max(128)}).parse(input)
+     if(cmd==='external'&&!selectedPath)return {view:v}
+     const preview=this.recovery.preview(cmd==='external'?selectedPath!:a.file||'',a.password,v.first,cmd==='external')
+     return {view:{...v,preview}}
+    }
+    if(cmd==='restore'){
+     const a=z.strictObject({confirm:z.literal('RESTORE'),password}).parse(input)
+     if(v.me)this.verify(v.me.name,a.password)
+     const owner=this.recovery.restore(v.first,v.first?hash(a.password):undefined,a.password)
+     if(v.first){this.current=owner;this.recovery.unlock(a.password)}
+     return {view:this.view()}
+    }
+   }
+   if(v.me&&cmd==='backup'){this.recovery.save('manual');return {view:this.view()}}
+   if(v.me&&cmd==='check'){
+    const scratch=new Store(':memory:',this.vault)
+    try{
+     const summary=this.recovery.verifyTransactions(scratch.recovery)
+     this.audit('Database integrity verified · '+summary)
+     return {view:{...this.view(),verification:summary}}
+    }finally{scratch.close()}
+   }
+   if(cmd==='login'&&!v.first&&!v.me){
+    const a=z.strictObject({name,password:z.string().min(1).max(128)}).parse(input)
+    this.verify(a.name,a.password);this.recovery.unlock(a.password);this.current=a.name;this.audit('Signed in')
+    return {view:this.view()}
+   }
+   if(cmd==='password'&&v.me){
+    const a=z.strictObject({old:z.string().min(1).max(128),password}).parse(input)
+    this.verify(v.me.name,a.old)
+   }else if(!(cmd==='setup'&&v.first)&&(!v.me||cmd==='setup')){
+    this.audit('Access denied');throw new Notice('Permission denied. Sign in with an authorized account.')
+   }
+   this.db.exec('BEGIN IMMEDIATE')
+   switch(cmd){
+    case 'setup':{
+     const a=z.strictObject({name,password,shop}).parse(input)
+     this.db.prepare('INSERT INTO workspace VALUES(1,?,?,?)').run(a.shop,a.name,hash(a.password))
+     this.current=a.name;this.audit('Workspace created');break
+    }
+    case 'business':{
+     const a=businessForm.parse(input)
+     if(a.shop)this.db.prepare('UPDATE workspace SET shop=? WHERE id=1').run(a.shop)
+     if(a.account&&a.removeAccount)throw new Notice('Choose either replace or remove account.')
+     if((a.account||a.removeAccount)&&!a.details)throw new Notice('Missing bank details.')
+     if(a.details){
+      const prior=v.profile?.legacyProfile
+      const accountTail=a.removeAccount?'':a.account?.slice(-4)??prior?.accountTail??''
+      if(a.account||a.removeAccount)this.recovery.saveBank(a.account||'')
+      writeDetails(this.db,{...a.details,year:prior?.year,accountTail})
+     }
+     this.db.prepare('UPDATE profile SET address=?,gstin=?,phone=?').run(a.address,a.gstin,a.phone)
+     this.audit('Business profile updated');break
+    }
+    case 'tax':{const message=postTax(this.db,input);if(message)this.audit(message);break}
+    case 'cash':{const message=(input as {kind?:string})?.kind==='Collection'?collect(this.db,input,v):postCash(this.db,input,false,false,v);if(message)this.audit(message);break}
+    case 'settle':{const message=writeEvent(this.db,input);if(message)this.audit(message);break}
+    case 'billCopy':{
+     const c=copySchema.parse(input)
+     if(c.period!==v.profile?.active)throw new Notice('Check financial year.')
+     writeCopy(this.db,c);this.audit('Saved local bill copy '+c.ref);break
+    }
+    case 'sale':{const message=postSale(this.db,input,this.recovery,v);this.db.prepare('DELETE FROM entry_drafts WHERE request=?').run((input as {request:string}).request);if(message)this.audit(message);break}
+    case 'purchase':{const message=postPurchase(this.db,input);this.db.prepare('DELETE FROM entry_drafts WHERE request=?').run((input as {request:string}).request);if(message)this.audit(message);break}
+    case 'master':this.audit(writeMaster(this.db,input));break
+    case 'party':{
+     const party=input as {id?:number,extra?:Record<string,string>}
+     if(party?.id&&party.extra){
+      const value=this.recovery.readId(party.id)
+      if(value&&party.extra.aadhaarTail!==value.slice(-4))throw new Notice('The last four digits must match the saved Aadhaar number.')
+     }
+     this.audit(related(this.db,'party',input,x=>writeBook(this.db,'party',x))!);break}
+    case 'opening':{this.audit(writeBook(this.db,cmd,input));break}
+    case 'product':this.audit(related(this.db,'product',input,x=>writeStock(this.db,'product',x))!);break
+    case 'lot':case 'move':{
+     const action=writeStock(this.db,cmd,input)
+     if(action)this.audit(action)
+     break
+    }
+    case 'year':{
+     const a=z.strictObject({start:year}).parse(input)
+     this.db.prepare('INSERT OR IGNORE INTO years VALUES(?)').run(a.start)
+     this.db.prepare('UPDATE profile SET active=?').run(a.start)
+     this.audit('Selected year '+a.start+'–'+(a.start+1));break
+    }
+    case 'scan':{
+     if(!selectedPath)throw new Notice('Select one extracted year folder.')
+     try{scan(this.db,selectedPath)}catch(e){throw e instanceof Notice?e:new Notice('Could not stage this folder. Check names, file permissions and table format.')}
+     this.audit('Staged DBF inventory only');break
+    }
+    case 'settings':{
+     const a=z.strictObject({shop}).parse(input)
+     this.db.prepare('UPDATE workspace SET shop=?').run(a.shop)
+     this.audit('Workspace settings updated');break
+    }
+    case 'access':{
+     const a=z.strictObject({old:z.string().min(1).max(128),mode:z.enum(['require','skip'])}).parse(input)
+     this.verify(this.current,a.old)
+     if(a.mode==='skip'){
+      if(!this.vault?.isEncryptionAvailable()||process.platform!=='win32')throw new Notice('Windows secure storage is unavailable.')
+      const digest=this.db.prepare('SELECT digest FROM workspace').get()!.digest
+      const token=this.vault.encryptString(JSON.stringify({id:this.workspaceId(),name:this.current,digest,key:this.recovery.localKey()}))
+      this.db.prepare('INSERT OR REPLACE INTO local_access VALUES(1,?)').run(token)
+      this.audit('Password prompt disabled')
+     }else{
+      this.db.exec('DELETE FROM local_access')
+      this.audit('Password prompt enabled')
+     }
+     break
+    }
+    case 'password':{
+     this.db.exec('DELETE FROM local_access')
+     const a=z.object({password}).parse(input)
+     this.recovery.rotateIds(a.password)
+    this.db.prepare('UPDATE workspace SET digest=? WHERE name=?').run(hash(a.password),this.current)
+     this.audit('Password changed');break
+    }
+    default:throw new Notice('Unknown action.')
+   }
+   this.db.exec('COMMIT')
+   if(cmd==='setup'||cmd==='password')this.recovery.unlock((input as {password:string}).password)
+   return {view:this.view()}
+  }catch(e){
+   try{this.db.exec('ROLLBACK')}catch{}
+   if(!(e instanceof Notice||e instanceof z.ZodError))this.lock()
+   else if(!before&&cmd==='setup')this.lock()
+   return {view:this.view(),error:e instanceof Notice?e.message:e instanceof z.ZodError?'Check the highlighted requirements and try again.':'Unable to save. Check local storage and sign in again.'}
+  }
+ }
+}
