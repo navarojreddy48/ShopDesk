@@ -10,7 +10,10 @@ const safe=(n:bigint)=>{
  return Number(n)
 }
 const halfUp=(n:bigint,d:bigint)=>(2n*n+d)/(2n*d)
-export function calculate(d:Draft){
+// Rule 1 split a line's tax in two and gave any odd paisa to SGST. Rule 2 works out CGST and SGST alike, so they
+// always match; the line total is the same. Saved bills keep the rule they were made with.
+export type TaxRule=1|2
+export function calculate(d:Draft,rule:TaxRule=2){
  const raw=d.lines.map(l=>{
   const q=parse(l.quantity,3),r=parse(l.rate,3),cut=parse(l.discount,2),gst=parse(l.gst,2)
   if(!q||!r)throw Error('Enter a positive quantity and rate.')
@@ -33,7 +36,8 @@ export function calculate(d:Draft){
   const value=l.value-share+(nextCharge-charged)
   charged=nextCharge
   if(value<=0n)throw Error('Reduce the discount to retain a positive amount on every line.')
-  const tax=halfUp(value*l.gst,10000n+(d.inclusive?l.gst:0n))
+  const whole=10000n+(d.inclusive?l.gst:0n)
+  const tax=rule===2&&d.tax==='Local'?2n*halfUp(value*l.gst,2n*whole):halfUp(value*l.gst,whole)
   const base=d.inclusive?value-tax:value
   const cg=d.tax==='Local'?tax/2n:0n,sg=d.tax==='Local'?tax-cg:0n,ig=d.tax==='Interstate'?tax:0n
   return {gross:safe(l.gross),cut:safe(l.cut),share:safe(share),base:safe(base),cg:safe(cg),sg:safe(sg),ig:safe(ig),total:safe(base+tax)}
@@ -44,7 +48,7 @@ export function calculate(d:Draft){
  const cash=safe(parse(d.cash,2)),upi=safe(parse(d.upi,2)),card=safe(parse(d.card,2))
  return {lines,gross:sum('gross'),discount:sum('cut')+Number(discount),base:sum('base'),cg:sum('cg'),sg:sum('sg'),ig:sum('ig'),before,rounding:total-before,total,cash,upi,card,due:total-cash-upi-card}
 }
-export type Invoice={official?:true,licence?:string,versions?:string[],internalNumber?:string,number:string,seq:number,draft:Draft,shop:string,address:string,gstin:string,customer:string,customerAddress:string,customerGST:string,details:{costRate?:string,sku:string,name:string,batch:string,made?:string,expiry:string,unit:string,hsn:string,movement:number}[],result:ReturnType<typeof calculate>}
+export type Invoice={rule?:2,official?:true,licence?:string,versions?:string[],internalNumber?:string,number:string,seq:number,draft:Draft,shop:string,address:string,gstin:string,customer:string,customerAddress:string,customerGST:string,details:{costRate?:string,sku:string,name:string,batch:string,made?:string,expiry:string,unit:string,hsn:string,movement:number}[],result:ReturnType<typeof calculate>}
 export const rupees=(n:number)=>(n/100).toLocaleString('en-IN',{style:'currency',currency:'INR'})
 export function seriesFor(category:string){return ({Fertilizer:'F',Seed:'S',Pesticide:'P',Other:'O'} as Record<string,string>)[category]}
 

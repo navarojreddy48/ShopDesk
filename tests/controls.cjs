@@ -173,6 +173,8 @@ test('official billing starts only when every condition is met, and then enforce
  no('product',{id:2,sku:'B',name:'Item B',category:'Fertilizer',technical:'',manufacturer:'',hsn:'31',unit:'bag',barcode:'',buy:'80',sell:'105',minimum:'0',extra:{gst:'5.00'}},/./)
  no('sale',sale({lines:[{lot:3,quantity:'1',rate:'105',discount:'0',gst:'5.00'}]}),/HSN/)
  v=ok('sale',sale());assert.equal(v.sales[0].official,true);assert.equal(v.sales.at(-1).official,undefined)
+ const trial=v.sales.at(-1),issued=v.sales[0],change=(x,rate)=>({...x.draft,revision:0,lines:[{...x.draft.lines[0],rate}]})
+ no('sale',change(issued,'106'),/issued and cannot be changed/)
  const kept=v.sales;v=s.restore(ok('backup').backups[0]);assert.deepEqual(v.sales,kept);assert.ok(v.preferences.official)
 })
 test('bank and identity numbers use a Windows key, and full identity numbers can be erased',t=>{
@@ -318,4 +320,11 @@ test('a mistyped last number cannot skip a series by accident',t=>{
 test('official billing does not accept an off-PC copy on the same disk',()=>{
  const view=sameDisk=>({profile:{gstin:'36AAPFU0939F1ZV',address:'x'},backupLock:{state:'ready'},preferences:{offsite:{folder:'D:/x',sameDisk,last:new Date().toISOString()}}})
  assert.match(officialProblems(view(true)).join(),/same disk/);assert.ok(!officialProblems(view(false)).join().includes('disk'));assert.ok(!officialProblems(view(null)).join().includes('disk'))
+})
+test('updating moves the old A4 default to half pages, keeps other sizes and keeps a copy',t=>{
+ for(const [before,after] of [['A4','Half'],['A5','A5'],['80','80']]){
+  const s=setup(t);s.ok('preferences',{invoice:{logo:'',id:'',paper:before,telugu:false,bank:false}});s.db.close()
+  {const d=new DatabaseSync(s.file);d.exec('PRAGMA user_version=12');d.close()}
+  s.open('A','0.20.0');const v=s.login();assert.equal(v.preferences.invoice.paper,after);assert.equal(v.preferences.upgrades[0].schema,12)
+ }
 })

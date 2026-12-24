@@ -2,7 +2,7 @@ import {PrintPreview} from './printPreview'
 import {useState,useEffect,useRef,useContext} from 'react'
 import {Office,TrialLabel} from './office'
 import {Printer,FileSpreadsheet,FileDown} from 'lucide-react'
-export function Output({title,invoice=false,autoPrint=false,paper,onPaper,official:own}:{official?:boolean,paper?:string,onPaper?:(value:string)=>void,title:string,invoice?:boolean,autoPrint?:boolean}){
+export function Output({title,invoice=false,autoPrint=false,paper,onPaper,half,official:own}:{half?:boolean,official?:boolean,paper?:string,onPaper?:(value:string)=>void,title:string,invoice?:boolean,autoPrint?:boolean}){
  const tools=useRef<HTMLDivElement>(null),office=useContext(Office),official=own??office.official
  useEffect(()=>{
   function key(e:KeyboardEvent){
@@ -37,7 +37,7 @@ export function Output({title,invoice=false,autoPrint=false,paper,onPaper,offici
  }
  return <div ref={tools} className="outputTools">
  <div className="actions">
- {invoice&&<label>Paper<select name="paper" value={paper} onChange={e=>onPaper?onPaper(e.target.value):e.currentTarget.closest('.saleCopy')!.classList.toggle('thermal',e.target.value==='80')}><option>A4</option>{onPaper&&<option>A5</option>}<option value="80">80 mm receipt</option></select></label>}
+ {invoice&&<label>Paper<select name="paper" value={paper} onChange={e=>onPaper?onPaper(e.target.value):e.currentTarget.closest('.saleCopy')!.classList.toggle('thermal',e.target.value==='80')}>{half&&<option value="Half">Half A4</option>}<option>A4</option>{onPaper&&<option>A5</option>}<option value="80">80 mm receipt</option></select></label>}
  <button disabled={busy} onClick={()=>show(true)}><Printer size={16}/>Print</button>
  <button className="secondary" disabled={busy} onClick={()=>save('pdf')}><FileDown size={16}/>Save PDF</button>
  <button className="secondary" disabled={busy} onClick={()=>save('xlsx')}><FileSpreadsheet size={16}/>Save Excel</button>

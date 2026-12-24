@@ -29,7 +29,7 @@ try{
   console.log('Verified workspace backup',backup)
  }
  db.exec('BEGIN IMMEDIATE')
- if(db.prepare('PRAGMA user_version').get()!.user_version!==12)throw Error('Unexpected schema')
+ if(db.prepare('PRAGMA user_version').get()!.user_version!==13)throw Error('Unexpected schema')
  const only=process.argv.includes('--business-only')
  const numberingOnly=process.argv.includes('--numbering-only')
  if(!only){

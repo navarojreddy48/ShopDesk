@@ -1,6 +1,14 @@
 import type {Invoice} from './sales'
 // A regular GST shop issues a tax invoice for taxed goods and a bill of supply for exempt goods.
 // One bill holding both, for a buyer without GSTIN, may use the combined title.
+export const isExempt=(s:Invoice,i:number)=>s.draft.tax==='None'||!Number(s.draft.lines[i].gst)
+// Freight, hamali and other charges added to one line, in paise.
+export function lineCharge(s:Invoice,i:number){
+ const r=s.result.lines[i]
+ return (s.draft.inclusive?r.total:r.base)-(r.gross-r.cut-r.share)
+}
+// Each part of the tax is printed with its own rate.
+export const partRate=(s:Invoice,i:number)=>String(Number(s.draft.lines[i].gst)/(s.draft.tax==='Local'?2:1))+'%'
 export function invoiceTitle(s:Invoice){
  if(!s.gstin)return 'Invoice'
  const taxed=s.draft.tax!=='None'&&s.draft.lines.some(l=>Number(l.gst)>0),exempt=s.draft.tax==='None'||s.draft.lines.some(l=>!Number(l.gst))

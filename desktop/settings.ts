@@ -4,7 +4,7 @@ import {z} from 'zod'
 // Settings that belong to the business travel in backups. The rest describe this computer only.
 const count=z.number().int().min(0).max(999999999)
 const shapes={
- invoice:z.strictObject({logo:z.string().max(1500000).regex(/^(data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+)?$/),id:z.string().max(192),paper:z.enum(['A4','A5','80']),telugu:z.boolean(),bank:z.boolean()}),
+ invoice:z.strictObject({logo:z.string().max(1500000).regex(/^(data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+)?$/),id:z.string().max(192),paper:z.enum(['A4','Half','A5','80']),telugu:z.boolean(),bank:z.boolean()}),
  idle:z.union([z.literal(0),z.literal(5),z.literal(10),z.literal(15),z.literal(30),z.literal(60)]),
  books:z.strictObject({through:z.iso.date()}),
  official:z.strictObject({accountant:z.string().trim().min(2).max(120),approved:z.iso.date(),started:z.iso.datetime()}),

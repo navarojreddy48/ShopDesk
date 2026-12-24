@@ -77,3 +77,19 @@ test('failed movement link rolls back credit and inventory',t=>{
  for(const [table,n] of [['sale_events',0],['moves',4]])assert.equal(sql.prepare('SELECT count(*) n FROM '+table).get().n,n)
  }finally{sql.close()}
 })
+test('each returned bag is credited at the price paid, never a paisa more',t=>{
+ const {ok}=setup(t)
+ ok('product',{...item,id:1,extra:{gst:'5'}})
+ const s=ok('sale',sale({lines:[line({quantity:'3',gst:'5',rate:'266.50'})],cash:'700'})).sales[0]
+ assert.equal(account(s,[]).status,'Part paid');assert.equal(account(s,[]).net,9950)
+ let v;for(let i=0;i<3;i++)v=ok('settle',entry('Return',i))
+ assert.deepEqual(v.settlements.map(e=>e.value),[26650,26650,26650])
+ for(const k of ['base','cg','sg'])assert.equal(v.settlements.reduce((n,e)=>n+e.parts[0][k],0),s.result.lines[0][k])
+ assert.ok(v.settlements.every(e=>e.at&&e.rule===2))
+})
+test('status is unpaid, part paid or paid',t=>{
+ const {ok}=setup(t)
+ let v=ok('sale',sale({cash:'0'}));const now=()=>account(v.sales[0],v.settlements).status
+ assert.equal(now(),'Unpaid');v=ok('settle',payment('Collect',0,'60'));assert.equal(now(),'Part paid')
+ v=ok('settle',payment('Collect',1,'40'));assert.equal(now(),'Paid')
+})

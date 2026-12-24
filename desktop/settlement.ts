@@ -11,7 +11,7 @@ import {lastNumber} from './settings'
 const input=z.strictObject({invoice:z.string().max(16),request:z.string().uuid(),revision:z.number().int().nonnegative(),
  kind:z.enum(['Return','Cancel','Collect','Refund']),date:z.iso.date(),note:z.string().trim().min(1).max(160),method:z.string().max(12),amount:z.string().max(15),quantities:z.array(z.string().max(14)).max(100),reverses:z.string().max(16).optional()})
 const n=z.number().int().nonnegative()
-export const eventSchema=z.array(z.strictObject({number:z.string().max(16),input,value:n,rounding:z.number().int(),movements:z.array(n),parts:z.array(z.strictObject({index:n,units:n,base:n,cg:n,sg:n,ig:n}))}))
+export const eventSchema=z.array(z.strictObject({number:z.string().max(16),input,value:n,rounding:z.number().int(),rule:z.literal(2).optional(),at:z.iso.datetime().optional(),movements:z.array(n),parts:z.array(z.strictObject({index:n,units:n,base:n,cg:n,sg:n,ig:n}))}))
 export function migrateEvents(db:DatabaseSync){
  db.exec('BEGIN IMMEDIATE')
  try{db.exec(`
@@ -51,7 +51,8 @@ function post(db:DatabaseSync,raw:unknown,restored?:Entry,view?:()=>View){
  if(active===period&&late&&!db.prepare('SELECT 1 FROM year_carry WHERE period=?').get(period))throw new Notice('Complete the year opening before returning last year’s goods.')
  const history:Entry[]=db.prepare('SELECT snapshot FROM sale_events WHERE invoice=? ORDER BY revision').all(a.invoice).map(x=>JSON.parse(String(x.snapshot)))
  let calc:ReturnType<typeof plan>
- try{calc=plan(s,history,a,!!restored||active===period)}catch(e){throw new Notice((e as Error).message)}
+ const rule=restored?restored.rule??1:2
+ try{calc=plan(s,history,a,!!restored||active===period,rule)}catch(e){throw new Notice((e as Error).message)}
  if(!restored&&late&&a.kind==='Refund'&&s.draft.party&&supplierAccount(view!(),s.draft.party).due<BigInt(calc.value))
   throw new Notice('This return reduced the customer’s balance. Refund only what the shop still owes them.')
  const prefix=({Cancel:'VD',Return:'CN',Collect:'RC',Refund:'RF'})[a.kind]+'/'+(late?period:s.draft.period)+'/'
@@ -71,7 +72,7 @@ function post(db:DatabaseSync,raw:unknown,restored?:Entry,view?:()=>View){
   writeStock(db,'move',{period,lot,quantity:String(p.units/1000),kind:'Increase',reason,request})
   return Number(db.prepare('SELECT id FROM moves WHERE request=?').get(request)!.id)
  })
- const event={number,input:a,...calc,movements}
+ const event={number,input:a,...calc,...(rule===2&&calc.parts.length?{rule}:{}),...(restored?restored.at?{at:restored.at}:{}:{at:new Date().toISOString()}),movements}
  if(restored&&!isDeepStrictEqual(event,restored))throw Error('Inconsistent restored entry')
  db.prepare('INSERT INTO sale_events VALUES(?,?,?,?,?)').run(number,s.number,a.revision,a.request,JSON.stringify(event))
  for(const id of movements)db.prepare('INSERT INTO event_moves VALUES(?,?)').run(id,number)

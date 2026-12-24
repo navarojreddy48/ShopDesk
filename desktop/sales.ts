@@ -24,7 +24,7 @@ const draft=z.strictObject({hamali:decimal.optional(),freight:decimal.optional()
 const text=z.string().max(600)
 const n=z.number().int()
 const result=z.strictObject({lines:z.array(z.strictObject({gross:n,cut:n,share:n,base:n,cg:n,sg:n,ig:n,total:n})),gross:n,discount:n,base:n,cg:n,sg:n,ig:n,before:n,rounding:n,total:n,cash:n,upi:n,card:n,due:n})
-export const salesSchema=z.array(z.strictObject({official:z.literal(true).optional(),licence:z.string().max(120).optional(),versions:z.array(z.string()).optional(),number:text,seq:id,draft,shop:text,address:text,gstin:text,customer:text,customerAddress:text,customerGST:text,details:z.array(z.strictObject({costRate:z.string().regex(/^\d{1,12}(\.\d{1,6})?$/).optional(),sku:text,name:text,batch:text,made:text.optional(),expiry:text,unit:text,hsn:text,movement:id})),result}))
+export const salesSchema=z.array(z.strictObject({rule:z.literal(2).optional(),official:z.literal(true).optional(),licence:z.string().max(120).optional(),versions:z.array(z.string()).optional(),number:text,seq:id,draft,shop:text,address:text,gstin:text,customer:text,customerAddress:text,customerGST:text,details:z.array(z.strictObject({costRate:z.string().regex(/^\d{1,12}(\.\d{1,6})?$/).optional(),sku:text,name:text,batch:text,made:text.optional(),expiry:text,unit:text,hsn:text,movement:id})),result}))
 export function migrateSales(db:DatabaseSync){
  db.exec('BEGIN IMMEDIATE')
  try{db.exec(`
@@ -40,7 +40,7 @@ export function sales(db:DatabaseSync,all=false,year?:number):Invoice[]{
 const serial=(d:Draft,seq:number)=>d.series+'/'+d.period+'/'+String(seq).padStart(6,'0')
 function insert(db:DatabaseSync,s:Invoice){
  const d=s.draft
- if(s.number!==serial(d,s.seq)||s.number.length>16||s.details.length!==d.lines.length||!isDeepStrictEqual(s.result,calculate(d)))throw new Notice('Invalid invoice snapshot.')
+ if(s.number!==serial(d,s.seq)||s.number.length>16||s.details.length!==d.lines.length||!isDeepStrictEqual(s.result,calculate(d,s.rule??1)))throw new Notice('Invalid invoice snapshot.')
  db.prepare('INSERT INTO sales VALUES(?,?,?,?,?,?,?,?)').run(s.number,d.period,d.series,s.seq,d.party,d.request,s.result.due,JSON.stringify(s))
  s.details.forEach((detail,i)=>{
   const l=d.lines[i]
@@ -76,6 +76,7 @@ export function postSale(db:DatabaseSync,input:unknown,view:()=>View,now=new Dat
   if(!prior||!d.series.endsWith('R'))throw new Notice('Retail bill unavailable.')
   const old:Invoice=JSON.parse(String(prior.snapshot))
   if(old.draft.period!==d.period||old.draft.series!==d.series||(old.versions?.length||0)!==revision)throw new Notice('Bill changed. Reopen the bill.')
+  if(old.official)throw new Notice('This official bill has been issued and cannot be changed. Cancel it or add a return, then make a new bill.')
   if(db.prepare('SELECT 1 FROM sale_events WHERE invoice=?').get(old.number))throw new Notice('This bill has linked payments, returns or a cancellation.')
   previous=old
   db.prepare('DELETE FROM sale_moves WHERE number=?').run(old.number)
@@ -134,6 +135,8 @@ export function postSale(db:DatabaseSync,input:unknown,view:()=>View,now=new Dat
  if(new Set(d.lines.map(l=>l.lot)).size!==d.lines.length)throw new Notice('Combine repeated batches into one line.')
  const today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-')
  if(official&&!validGST(String(p.gstin)))throw new Notice('Check the business GSTIN before official billing.')
+ if(official&&buyer?.gstin&&!String(buyer.address).trim())throw new Notice('Add the full address of '+buyer.name+' in Customers. Official bills to a GSTIN holder need it.')
+ if(official&&result.total>=5000000&&!(buyer&&(buyer.address||buyer.village)))throw new Notice('Official bills of ₹50,000 or more need the customer’s name and address.')
  const seq=previous?.seq??lastNumber(db,d.period+'/'+d.series)+1
  const number=serial(d,seq)
  const prices=new Map<number,number>()
@@ -180,6 +183,6 @@ export function postSale(db:DatabaseSync,input:unknown,view:()=>View,now=new Dat
  }
  const versions=previous?[...(previous.versions||[]),JSON.stringify({...previous,versions:undefined})]:undefined
  const permits=profile(db).legacyProfile,licence=permits?({FR:permits.fertilizer,FW:permits.wholesale,PR:permits.pesticide,PW:permits.pesticide,SR:permits.seed,SW:permits.seed} as Record<string,string>)[d.series]||'':''
- insert(db,{versions,...((previous?previous.official:official)?{official:true}:{}),...(licence?{licence}:{}),number,seq,draft:d,shop:String(w.shop),address:String(p.address),gstin:String(p.gstin),customer:String(buyer?.name??'Walk-in'),customerAddress:buyer?[buyer.address,buyer.village,buyer.mandal].filter(Boolean).join(', '):'',customerGST:String(buyer?.gstin||''),details,result})
+ insert(db,{versions,rule:2,...((previous?previous.official:official)?{official:true}:{}),...(licence?{licence}:{}),number,seq,draft:d,shop:String(w.shop),address:String(p.address),gstin:String(p.gstin),customer:String(buyer?.name??'Walk-in'),customerAddress:buyer?[buyer.address,buyer.village,buyer.mandal].filter(Boolean).join(', '):'',customerGST:String(buyer?.gstin||''),details,result})
  return (previous?'Updated sale ':'Posted sale ')+number+(collection?' · Collected '+(collection.amount/100).toFixed(2)+' via '+collection.method:'')
 }

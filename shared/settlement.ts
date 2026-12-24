@@ -1,8 +1,8 @@
-import type {Invoice} from './sales'
+import type {Invoice,TaxRule} from './sales'
 export type Kind='Return'|'Cancel'|'Collect'|'Refund'
 export type EntryInput={invoice:string,request:string,revision:number,kind:Kind,date:string,note:string,method:string,amount:string,quantities:string[],reverses?:string}
 export type CreditLine={index:number,units:number,base:number,cg:number,sg:number,ig:number}
-export type Entry={number:string,input:EntryInput,value:number,parts:CreditLine[],movements:number[],rounding:number}
+export type Entry={number:string,input:EntryInput,value:number,parts:CreditLine[],movements:number[],rounding:number,rule?:2,at?:string}
 // Credit notes and refunds dated in the year after their invoice. Returned holds the units credited before that year.
 export type Late={entries:Entry[],sales:{sale:Invoice,returned:number[]}[],billing?:Record<string,number>}
 type Books={sales?:Invoice[],settlements?:Entry[],late?:Late}
@@ -32,12 +32,12 @@ export function account(s:Invoice,entries:Entry[]){
  }
  const left=s.draft.lines.map((l,i)=>units(l.quantity)-returned[i])
  const cancelled=history.some(e=>e.input.kind==='Cancel')
- const status=cancelled?'Cancelled':left.every(x=>!x)?'Returned':returned.some(x=>x>0)?'Part returned':net>0?'Unpaid':'Paid'
+ const status=cancelled?'Cancelled':left.every(x=>!x)?'Returned':returned.some(x=>x>0)?'Part returned':net>0?(net<s.result.total?'Part paid':'Unpaid'):'Paid'
  // Credit that can still be refunded next year, including a refund already due on 31 March.
  late+=Math.max(0,-march)
  return {late,history,net,credited,returned,left,cancelled,status}
 }
-export function plan(s:Invoice,events:Entry[],a:EntryInput,nextYear=false){
+export function plan(s:Invoice,events:Entry[],a:EntryInput,nextYear=false,rule:TaxRule=2){
  const b=account(s,events),parts:CreditLine[]=[]
  if(a.invoice!==s.number||a.revision!==b.history.length)throw Error('Invoice changed. Review the current balance.')
  const after=fiscalYear(a.date)-s.draft.period
@@ -67,8 +67,14 @@ export function plan(s:Invoice,events:Entry[],a:EntryInput,nextYear=false){
   if(q!==b.left[i])complete=false
   if(!q)continue
   const l=s.result.lines[i]
-  const part=(x:number)=>portion(x,q+old,sold)-portion(x,old,sold)
-  const p={index:i,units:q,base:part(l.base),cg:part(l.cg),sg:part(l.sg),ig:part(l.ig)}
+  // Rule 2 credits what was paid for these goods, less what earlier credit notes already gave back.
+  // Rule 1 rounded value and tax separately, which could add a paisa.
+  const before=b.history.flatMap(e=>e.parts).filter(p=>p.index===i)
+  const part=(x:number,done:(p:CreditLine)=>number)=>portion(x,q+old,sold)-(rule===2?before.reduce((n,p)=>n+done(p),0):portion(x,old,sold))
+  const cg=part(l.cg,p=>p.cg),sg=part(l.sg,p=>p.sg),ig=part(l.ig,p=>p.ig)
+  const base=rule===2?part(l.base+l.cg+l.sg+l.ig,p=>p.base+p.cg+p.sg+p.ig)-cg-sg-ig:part(l.base,p=>p.base)
+  if(Math.min(base,cg,sg,ig)<0)throw Error('This quantity is worth less than one paisa. Return more of it together.')
+  const p={index:i,units:q,base,cg,sg,ig}
   parts.push(p);raw+=p.base+p.cg+p.sg+p.ig
  }
  if(!parts.length||a.kind==='Cancel'&&!complete)throw Error('Select quantities to return. Cancellation requires the entire sale.')

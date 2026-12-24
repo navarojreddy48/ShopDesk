@@ -6,6 +6,7 @@ import {account,plan,fiscalYear,type Entry,type EntryInput,type Kind} from '../s
 import {rupees,type Invoice} from '../shared/sales'
 import type {Command,View} from '../shared/types'
 import {yearName} from '../shared/yearOpening'
+import {isExempt,partRate} from '../shared/invoiceFormat'
 import {Office,TrialLabel} from './office'
 import {placeText,stateText} from '../shared/states'
 import {amountInWords} from '../shared/words'
@@ -16,22 +17,24 @@ export const balanceText=(value:number)=>value<0?'Refund due '+rupees(-value):va
 // Printed with the same heading, tax columns and signature as the bill it belongs to.
 function Slip({s,e,history}:{s:Invoice,e:Entry,history:Entry[]}){
  const {logo}=useContext(Office).invoice,a=e.input,d=s.draft,goods=e.parts.length>0,local=d.tax!=='Interstate'
- const name=documents[a.kind],sum=(k:'base'|'cg'|'sg'|'ig')=>e.parts.reduce((n,p)=>n+p[k],0)
+ const name=documents[a.kind],taxed=e.parts.some(p=>!isExempt(s,p.index)),earlier=history.slice(0,history.indexOf(e)),sum=(k:'base'|'cg'|'sg'|'ig')=>e.parts.reduce((n,p)=>n+p[k],0)
  // Dues at 31 March move to the next opening, so a bill has its own balance only within its year.
- const after=fiscalYear(a.date)===d.period?account(s,history.slice(0,history.indexOf(e)+1)).net:undefined
- const totals:[string,string][]=goods?[['Net before tax',rupees(sum('base'))],...(local?[['CGST',rupees(sum('cg'))],['SGST',rupees(sum('sg'))]]:[['IGST',rupees(sum('ig'))]]) as [string,string][],['Round-off',rupees(e.rounding)]]:
-  [['Invoice total',rupees(s.result.total)],...(after===undefined?[]:[[after<0?'Refund still due':'Balance on this invoice',rupees(Math.abs(after))]]) as [string,string][]]
+ const after=fiscalYear(a.date)===d.period?account(s,[...earlier,e]).net:undefined
+ const before=account(s,earlier).net,owed=(x:number):[string,string]=>[x<0?'refund due':'balance',rupees(Math.abs(x))]
+ const credits=a.kind==='Refund'&&!a.reverses?earlier.filter(x=>x.parts.length).map(x=>x.number):[]
+ const totals:[string,string][]=goods?[[taxed?'Taxable value':'Exempt value',rupees(sum('base'))],...(!taxed?[]:local?[['CGST',rupees(sum('cg'))],['SGST',rupees(sum('sg'))]]:[['IGST',rupees(sum('ig'))]]) as [string,string][],...(e.rounding?[['Round-off',rupees(e.rounding)]]:[]) as [string,string][]]:
+  [['Invoice total',rupees(s.result.total)],...(after===undefined?[]:[['Before this entry, '+owed(before)[0],owed(before)[1]],['After this entry, '+owed(after)[0],owed(after)[1]]]) as [string,string][]]
  return <article className="saleCopy billSheet">
- <div className="row"><TrialLabel official={!!s.official}/><Output title={e.number} official={!!s.official}/></div>
- <div className="billBody"><div className="billTitle"><h3>{a.reverses?'Reversal of '+a.reverses:name}</h3><span>{a.kind==='Cancel'?'Invoice cancelled in full':''}</span></div>
+ <div className="row"><Output title={e.number} official={!!s.official}/></div>
+ <div className="billBody"><div className="billTitle"><h3>{a.reverses?'Reversal of '+a.reverses:name}</h3><TrialLabel official={!!s.official}/><span>{a.kind==='Cancel'?'Invoice cancelled in full':''}</span></div>
  <header className="billBrand">{logo&&<img alt="" src={logo}/>}<div><h2>{s.shop}</h2><p>{s.address}</p>{s.gstin&&<p>GSTIN {s.gstin}{stateText(s.gstin.slice(0,2))&&' · State '+stateText(s.gstin.slice(0,2))}</p>}{s.licence&&<p>Licence no. {s.licence}</p>}</div>
  <div><h3>{name} no. {e.number}</h3><p>Date {showDate(a.date)}</p></div></header>
  <b className="identity">{a.reverses?'Customer':a.kind==='Collect'?'Received from':a.kind==='Refund'?'Paid to':'Issued to'} · {s.customer}</b>
  <p>{[s.customerAddress,s.customerGST&&'GSTIN '+s.customerGST,d.place&&'Place of supply '+placeText(d.place)].filter(Boolean).join(' · ')}</p>
- <p>Against invoice <b>{s.number}</b> dated {showDate(d.date)}</p>
- <p>{goods||a.reverses?'Reason':'Payment reference'} · {a.note}</p>{a.method&&<p>Method · {a.method}</p>}
- {goods&&<table><thead><tr>{['Product / HSN / Batch','Qty','GST','Taxable',local?'CGST / SGST':'IGST','Amount'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>
- {e.parts.map(p=>{const x=s.details[p.index];return <tr key={p.index}><td><b>{x.name}</b><br/>{[x.sku,x.hsn&&'HSN '+x.hsn,printedBatch(x.batch)].filter(Boolean).join(' · ')}</td><td>{p.units/1000} {x.unit}</td><td>{Number(d.lines[p.index].gst)}%</td><td>{rupees(p.base)}</td><td>{local?rupees(p.cg)+' / '+rupees(p.sg):rupees(p.ig)}</td><td>{rupees(p.base+p.cg+p.sg+p.ig)}</td></tr>})}
+ <p>Against invoice <b>{s.number}</b> dated {showDate(d.date)}{credits.length>0&&' · Credit note '+credits.join(', ')}</p>
+ <p>{goods||a.reverses?'Reason':a.method==='Cash'?'Note':'Payment reference'} · {a.note}</p>{a.method&&<p>Method · {a.method}</p>}{a.kind==='Cancel'&&e.at&&<p>Authorised by the owner and recorded on {new Date(e.at).toLocaleDateString('en-GB').replaceAll('/','-')} at {new Date(e.at).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})}</p>}
+ {goods&&<table className={taxed?'taxed':'untaxed'}><thead><tr>{['Product / HSN / Batch','Qty',taxed&&d.inclusive?'Rate (incl. GST)':'Rate',...(taxed?['Taxable',local?'CGST / SGST':'IGST']:[]),'Amount'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>
+ {e.parts.map(p=>{const x=s.details[p.index];return <tr key={p.index}><td><b>{x.name}</b><br/>{[x.sku,x.hsn&&'HSN '+x.hsn,printedBatch(x.batch)].filter(Boolean).join(' · ')}</td><td>{p.units/1000} {x.unit}</td><td>{d.lines[p.index].rate}</td>{taxed&&<><td>{rupees(p.base)}</td><td>{isExempt(s,p.index)?'Exempt':local?<>{partRate(s,p.index)} {rupees(p.cg)}<br/>{partRate(s,p.index)} {rupees(p.sg)}</>:<>{partRate(s,p.index)} {rupees(p.ig)}</>}</td></>}<td>{rupees(p.base+p.cg+p.sg+p.ig)}</td></tr>})}
  </tbody></table>}
  <div className="invoiceTotals">{totals.map(([k,v])=><div key={k}><span>{k}</span><b>{v}</b></div>)}<div className="billGrand"><span>{a.reverses?'Amount reversed':{Return:'Total credit',Cancel:'Total cancelled',Collect:'Amount received',Refund:'Amount paid back'}[a.kind]}</span><b>{rupees(e.value)}</b></div></div>
  <p className="billWords">{amountInWords(e.value)}</p>
@@ -83,7 +86,7 @@ export function FollowUp({s,v,busy,send,children,late}:Props){
  <fieldset disabled={review||busy}>
  <h3>{a.reverses?'Reverse '+a.reverses:a.kind==='Return'?'Add Return Items':labels[a.kind]}</h3>
  <div className="fields"><label>Entry date<input name="entryDate" type="date" min={min} max={max} required value={a.date} onChange={ev=>update({date:ev.target.value})}/></label>
- <label>{reversal||a.reverses?'Reason':'Payment reference'}<input name="memo" maxLength={160} required value={a.note} onChange={ev=>update({note:ev.target.value})}/></label></div>
+ <label>{reversal||a.reverses?'Reason':a.method==='Cash'?'Note':'Transaction or payment reference'}<input name="memo" maxLength={160} required value={a.note} onChange={ev=>update({note:ev.target.value})}/></label></div>
  {reversal?<><p>{a.kind==='Cancel'?'Cancelling restores the entire sale and retains its number.':'Only enter goods you are adding back to the original batches.'} Record any money paid back separately.</p>
  {a.kind==='Return'&&<button type="button" className="secondary" onClick={()=>update({quantities:b.left.map(q=>String(q/1000))})}>Return all remaining</button>}
  <div className="fields returnLines">{s.details.map((x,i)=>b.left[i]>0&&<label key={i}>{x.name}{printedBatch(x.batch)&&' · '+printedBatch(x.batch)} · {b.left[i]/1000} {x.unit} remaining

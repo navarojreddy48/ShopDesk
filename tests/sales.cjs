@@ -321,3 +321,35 @@ test('village payment applies once across opening and invoice, preserves balance
  assert.equal(collectionPlan(saved,1,date,0).limit,3000)
  assert.equal(journal(saved,date).bankEnd,5000n)
 })
+test('CGST and SGST always match, and the bill total never moves',()=>{
+ const cases=[];for(const gst of ['5','12','18','28','0.25'])for(const rate of ['266.50','1350','450','0.07','99.99','1234.57'])for(const inclusive of [true,false])cases.push(sale({inclusive,discount:'0',lines:[line({gst,rate,quantity:'3'})]}))
+ for(const d of cases){
+  const a=calculate({...d,cash:'0'},1),b=calculate({...d,cash:'0'}),l=b.lines[0]
+  assert.equal(l.cg,l.sg);assert.equal(l.base+l.cg+l.sg,l.total)
+  if(d.inclusive)assert.equal(a.total,b.total);else assert.ok(Math.abs(a.total-b.total)<=1)
+ }
+ const x=calculate(sale({lines:[line({gst:'5',rate:'1350'})],cash:'1350'})).lines[0]
+ assert.deepEqual([x.base,x.cg,x.sg],[128572,3214,3214])
+})
+test('bills and credit notes saved under the earlier rounding still open, back up, restore and take returns',t=>{
+ const {db,file,ok,state}=setup(t)
+ ok('product',{...item,id:1,extra:{gst:'5'}})
+ const s=ok('sale',sale({lines:[line({gst:'5',rate:'266.50',quantity:'4'}),line({lot:2,gst:'5',rate:'1350'})],cash:'2416'})).sales[0]
+ // Rewrite the bill the way version 0.19.2 saved it.
+ const old={...s,result:calculate(s.draft,1)};delete old.rule
+ assert.notDeepEqual(old.result,s.result)
+ const raw=new DatabaseSync(file);raw.prepare('UPDATE sales SET snapshot=? WHERE number=?').run(JSON.stringify(old),s.number);raw.close()
+ const back=()=>{const f=ok('backup').backups[0];ok('preview',{file:f,password});const v=ok('restore',{confirm:'RESTORE',password});if(v.preferences.numbers.confirm)ok('numbers',{period:2025,last:{}});return v}
+ assert.deepEqual(back().sales[0].result,old.result)
+ const give=(revision,count)=>ok('settle',{invoice:s.number,request:crypto.randomUUID(),revision,kind:'Return',date:'2025-10-02',note:'Fixture',method:'',amount:'',quantities:[count,'0']})
+ let v=give(0,'1');assert.equal(v.settlements[0].value,26650)
+ // The first credit note as the earlier version rounded it: one paisa more.
+ const {plan}=require('../build/shared/settlement'),first=v.settlements[0],calc=plan(old,[],first.input,false,1)
+ assert.equal(calc.value,26651)
+ const early={number:first.number,input:first.input,...calc,movements:first.movements}
+ {const d=new DatabaseSync(file);d.prepare('UPDATE sale_events SET snapshot=? WHERE number=?').run(JSON.stringify(early),first.number);d.close()}
+ v=back();assert.equal(v.settlements[0].value,26651)
+ v=give(1,'3');assert.equal(v.settlements[1].value,79949);assert.equal(v.settlements.reduce((n,e)=>n+e.value,0),106600)
+ for(const k of ['base','cg','sg'])assert.equal(v.settlements.reduce((n,e)=>n+e.parts[0][k],0),old.result.lines[0][k])
+ back();assert.equal(state().settlements.length,2)
+})

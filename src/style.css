@@ -850,8 +850,10 @@ dialog.purchaseProductEditor{width:min(880px,96vw);max-height:92vh;padding:0}
 .billSheet .billBody h3{font-size:1.2em}
 .billSheet .billBody table{font-size:inherit;border-collapse:collapse;margin-top:3mm;table-layout:fixed}
 .billSheet:not(.thermal) .billBody :is(td,th){padding:1.6mm 1mm;white-space:normal;vertical-align:top;text-align:right;overflow-wrap:anywhere}
+.billSheet:not(.thermal) .billBody table{table-layout:auto}
+.billSheet:not(.thermal) .billBody td:not(:first-child){white-space:nowrap}
 .billSheet:not(.thermal) .billBody :is(td,th):first-child{width:28%;text-align:left}
-.billSheet:not(.thermal) .billBody :is(td,th):nth-child(6){width:17%}
+.billSheet:not(.thermal) .billBody .taxed :is(td,th):nth-last-child(2){width:17%}
 .billSheet .billBody th{background:#e9f3ee;color:#16432f;border-block:1px solid}
 .billSheet .billBody .invoiceTotals{font-size:inherit;max-width:none;margin:3mm 0;gap:0 5mm}
 .billSheet .billBody .invoiceTotals>div{background:none;padding:1mm 0}
@@ -873,14 +875,17 @@ dialog.purchaseProductEditor{width:min(880px,96vw);max-height:92vh;padding:0}
  .billSheet .billBody :is(p,.identity,.customNote){font-size:inherit}
  .billSheet .billBody .saleScroll{overflow:visible}
  .halfSheet .billBody{font-size:8pt}
+ .halfSheet .billSign svg{width:24mm;height:24mm}
+ .billSheet.halfSheet .billBody .invoiceTotals{margin:1.5mm 0}
+ .billSheet.halfSheet .billBody .invoiceTotals>div{padding:.6mm 0}
+ .billSheet.halfSheet .billBody table{margin-top:1.5mm}
  .billSheet.halfSheet .billBody :is(td,th){padding:1mm .5mm}
- .billSheet .row strong{font-size:8pt}
+ .billSheet>.row{display:none}
 }
 
 @media print{
  html:has(.billSheet),body:has(.billSheet){background:white!important}
  .billSheet .billBody .customNote{padding:1mm 0;margin:1mm auto}
- .billSheet.thermal .invoiceTotals>.billZero{display:none}
  .thermal .billBody .billBrand{display:grid;grid-template-columns:auto 1fr;gap:1mm;align-items:center;margin:1mm 0}
  .thermal .billBrand img{width:10mm;height:10mm;grid-row:1/3}
  .thermal .billBrand div{grid-column:2;margin:0}
@@ -998,7 +1003,9 @@ html:has(.sellWork,.buyWork){scroll-padding-bottom:calc(84px*var(--scale))}
 @media print{.nextCopy{break-before:page}}
 .thermal .billBody,.thermal .billBody :is(p,td,.identity,.invoiceTotals,.billWords){font:9pt/1.25 Arial}
 .thermal .billBody :is(.identity,.billWords,b){font-weight:bold}
-.thermal .billTitle{flex-wrap:wrap}
+.thermal .billTitle{display:block;text-align:center}
+.thermal .billTitle>*{display:block}
+.billSheet[lang=te] .billBody *{letter-spacing:normal}
 @media screen{
 .portalDesk main .openingsDesk{width:100%;max-width:none}
 .portalDesk main .openingTable select{min-width:185px}
@@ -1008,3 +1015,48 @@ html:has(.sellWork,.buyWork){scroll-padding-bottom:calc(84px*var(--scale))}
 .lockScreen .actions button{margin:0}
 .lockScreen small{display:block;font-weight:400;letter-spacing:0;text-transform:none}
 @media screen{.portalDesk main .recovery>article:has(.sectionHead+.row,.row>strong){grid-column:1/-1}}
+.billTitle strong{font-size:.85em}
+.billSheet .billBody .billCharges{font-size:.9em}
+.billTail{break-inside:avoid}
+.billSheet .billBody .billGrand{align-items:baseline}
+.billSheet .billBody .billGrand b{font-weight:bold}
+.billSheet:not(.thermal) .billBody th{overflow-wrap:normal}
+.billSheet[lang=te] .billBody .billGrand span{font-size:10pt;line-height:1.3}
+/* Two retail bills on one A4 sheet. Screen and print share these sizes, so a bill measured on screen fits on paper. */
+.a4Sheet{width:210mm;margin:14px auto;background:white;border:1px solid var(--line)}
+.slot{width:210mm;height:148mm;padding:6mm 7mm 5mm;box-sizing:border-box}
+.slot:first-child{height:148.5mm;border-bottom:1px dashed #8a9a92}
+.billSheet.halfPage .slot .billBody{width:196mm;max-width:none;margin:0;font-size:9pt;color:black}
+.billSheet.halfPage .slot .billBody :is(p,h2,h3,.identity,.customNote,.invoiceTotals){margin-block:0;line-height:1.3;font-size:inherit}
+.billSheet.halfPage .slot .billBody .billBrand h2{font-size:13pt}
+.billSheet.halfPage .slot .billBody :is(.billBrand,.billTitle) h3{font-size:11pt}
+.billSheet.halfPage .slot td>br:first-of-type:nth-child(2){display:none}
+.billSheet.halfPage .slot .billBrand{padding:1mm 0;margin:.8mm 0;border-top-width:2px}
+.billSheet.halfPage .slot .billBrand img{width:13mm;height:13mm}
+.billSheet.halfPage .slot .billBody table{margin-top:1mm}
+.billSheet.halfPage .slot .billBody :is(td,th){padding:.6mm .8mm;line-height:1.22}
+.billSheet.halfPage .slot .billBody .saleScroll{overflow:visible}
+.billSheet.halfPage .slot .billBody .saleScroll :is(td,th):first-child{width:36%}
+.billSheet.halfPage .slot .billBody .taxed :is(td,th):nth-last-child(2){width:15%}
+.billSheet.halfPage .slot .billBody .taxed :is(td,th):nth-child(2){width:8%}
+.billSheet.halfPage .slot .invoiceTotals>div{padding:.35mm 0}
+.billSheet.halfPage .slot .invoiceTotals>.billGrand{font-size:12pt}
+.billSheet.halfPage[lang=te] .slot .billBody :is(p,h2,h3,td,th,span,b,.identity){line-height:1.4}
+.billSheet:not(.thermal,.halfSheet) .billTail{display:grid;grid-template-columns:25mm 1fr 64mm;grid-template-rows:auto 1fr;gap:0 4mm;margin-top:1mm}
+.billSheet:not(.thermal,.halfSheet) .billBody .invoiceTotals{grid-column:3;grid-row:1/3;grid-template-columns:1fr;align-content:start;margin:1mm 0}
+.billSheet:not(.thermal,.halfSheet) .billBody .invoiceTotals>div{padding:.35mm 0}
+.billSheet:not(.thermal,.halfSheet) .billBody .invoiceTotals>.billGrand{font-size:12pt}
+.billSheet:not(.thermal,.halfSheet) .billNotes{grid-column:1/3;grid-row:1}
+.billSheet:not(.thermal,.halfSheet) .billTail .billSign{display:contents}
+.billSheet:not(.thermal,.halfSheet) .billTail .billSign svg{width:25mm;height:25mm;grid-column:1;grid-row:2;align-self:end}
+.billSheet:not(.thermal,.halfSheet) .billTail .billSign p{grid-column:2;grid-row:2;align-self:end;margin-top:2mm}
+.billSheet:not(.thermal,.halfSheet) .billTail .billSign p:last-child{justify-self:end;margin-top:2mm}
+.billSheet:not(.thermal,.halfSheet) .billBody .saleScroll :is(td,th):first-child{width:34%}
+.billSheet:not(.thermal,.halfSheet) .billBody .taxed :is(td,th):nth-last-child(2){width:15%}
+@media print{
+ @page twoUp{size:A4 portrait;margin:0;@bottom-right{content:none}}
+ @page receipt{@bottom-right{content:none}}
+ .saleCopy.halfPage{page:twoUp}
+ .a4Sheet{margin:0;border:0;break-after:page}
+ .a4Sheet:last-child{break-after:auto}
+}

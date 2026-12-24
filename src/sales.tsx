@@ -43,7 +43,7 @@ export function SalesDesk(props:Props){
  if(!v.profile!.active)return <article>Select a financial year under Business first.</article>
  if(!history&&v.preferences?.numbers?.confirm)return <article><h3>Confirm bill numbers first</h3><p>Older records were put back. Enter the last printed bill numbers in Safety & settings, under Business Management, so no number is issued twice.</p></article>
  const one=v.sales!.find(s=>s.draft.request===chosen)
- if(one)return <><button className="secondary" onClick={()=>pick('')}>{history?'Back to invoices':'New sale'}</button><FollowUp {...props} s={one}><Copy key={one.number} net={account(one,v.settlements!).net} autoPrint={printing} s={one} status={account(one,v.settlements!).status}/></FollowUp></>
+ if(one)return <><button className="secondary" onClick={()=>pick('')}>{history?'Back to invoices':'New sale'}</button><FollowUp {...props} s={one}><Copy v={v} key={one.number} net={account(one,v.settlements!).net} autoPrint={printing} s={one} status={account(one,v.settlements!).status}/></FollowUp></>
  const crossing=props.returns&&!!v.yearPlan?.revision&&!!window.priorEntries
  if(history&&crossing)return <><div className="actions tabs outputTools" role="group" aria-label="Sales year">{[false,true].map(x=><button key={String(x)} aria-pressed={x===earlier} className={x===earlier?'':'secondary'} onClick={()=>seeEarlier(x)}>Sales in FY {yearName(v.profile!.active!-(x?1:0))}</button>)}</div>
  {earlier?<PriorReturns v={v} busy={props.busy} send={props.send}/>:<HistoryDesk v={v} open={pick} returns saved={filters} remember={changeFilters}/>}</>
@@ -258,7 +258,7 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
   const sale=v.sales!.find(s=>s.draft.request===opened)
   const original=v.originals?.find(o=>o.id===opened)
   return <><button className="secondary" onClick={resetNo}>Back to draft</button>
-   {sale?[...v.settlements!,...(v.later||[])].some(e=>e.input.invoice===sale.number)?<><p>Linked payments, returns or cancellations prevent editing this bill.</p><Copy key={sale.number} net={account(sale,v.settlements!).net} s={sale} status={account(sale,v.settlements!).status}/></>:
+   {sale?sale.official||[...v.settlements!,...(v.later||[])].some(e=>e.input.invoice===sale.number)?<><p>{sale.official?'Official bills cannot be edited after they are saved. To correct one, open it from View Sales and cancel it or add a return, then make a new bill.':'Linked payments, returns or cancellations prevent editing this bill.'}</p><Copy v={v} key={sale.number} net={account(sale,v.settlements!).net} s={sale} status={account(sale,v.settlements!).status}/></>:
     <Register key={sale.draft.request} initial={sale.draft.series} v={v} busy={busy} send={send} posted={()=>resetNo()} history={false} editing={sale}/>:
     original?<LocalCopy original={original} v={v} busy={busy} send={send}/>:<p>Bill unavailable.</p>}</>
  }

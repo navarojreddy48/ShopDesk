@@ -127,11 +127,21 @@ Missing costs suppress affected profit estimates. Older imported bills contribut
 
 ## ShopDesk Phase 6 · Sales invoice setup
 
-Close and reopen ShopDesk with Open ShopDesk.cmd. Save your business name and GSTIN first. In Business → Invoice printing choose A4, A5 or 80 mm receipt, English or తెలుగు, and a PNG or JPEG logo up to 1 MB. Enter your own UPI ID only after checking it. Save invoice preferences. Clear the ID to disable the code.
+Close and reopen ShopDesk with Open ShopDesk.cmd. Save your business name and GSTIN first. In Business → Invoice printing choose **Half A4 for retail, full A4 for wholesale**, A4, A5 or 80 mm receipt, English or తెలుగు, and a PNG or JPEG logo up to 1 MB. Enter your own UPI ID only after checking it. Save invoice preferences. Clear the ID to disable the code.
 
-Settings are saved with your records and included in backups. Tick Print bank details to add them to invoices. Product names, addresses and customer names print as recorded. Windows needs a Telugu font such as Nirmala UI.
+Settings are saved with your records and included in backups. Tick Print bank details to add them to invoices that still have a balance. Product names, addresses and customer names print as recorded. Windows needs a Telugu font such as Nirmala UI.
 
 Open a ShopDesk sales invoice, select language and paper if needed, and press Ctrl+P. Check the preview and select matching paper in the printer driver. The receipt page is as long as the bill. Set the printer driver to roll paper or a custom length if it cuts early. The payment QR uses the outstanding amount for this bill at print time. Reprint after collections or returns. Verify payee and amount before paying. No automatic payment confirmation or posting occurs. The sample arrow is a test image and test@invalid is a dummy ID.
+
+### Half-page retail bills
+
+Retail bills (FR, PR, SR and OR) print on the upper half of an A4 sheet, with a cut line across the middle. Under **Other half of the sheet** you can leave the lower half empty, print on the lower half of a sheet you have already used, add the shop copy, or add another retail bill. In the printer window choose A4 and a scale of 100% or Actual size. Do not choose Fit to page, because it moves the cut line.
+
+A bill that is too long for half a page prints on full A4 instead. ShopDesk tells you when this happens and never shrinks or cuts the bill. About three to five items fit, depending on the charges, the payment code and the length of the names.
+
+### Correcting an official bill
+
+Official bills cannot be edited after they are saved. Open the bill from View Sales, cancel it or add a return, then make a new bill. Test copies can still be edited until they have a payment, return or cancellation.
 
 ### GST review
 
@@ -141,4 +151,4 @@ These features apply to ShopDesk sales invoices. Imported archive copies and sup
 
 ### Checks
 
-Version 0.19.2 passed 165 automated tests, the screen workflow and the desktop runs. An earlier Electron run used an isolated workspace and verified logo upload, GST flags, preview, Excel and PDF export. Each single-item PDF had one page and a decodable QR for FR/1 and INR 2.00. No physical printer or live payment was tested.
+Version 0.20.0 passed 170 automated tests, the screen workflow and the desktop runs. An earlier Electron run used an isolated workspace and verified logo upload, GST flags, preview, Excel and PDF export. Each single-item PDF had one page and a decodable QR for FR/1 and INR 2.00. No physical printer or live payment was tested.

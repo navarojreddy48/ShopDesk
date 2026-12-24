@@ -32,13 +32,23 @@ import {readSetting,writeSetting,settingsTable,lastNumbers,raiseFloors,portableS
 import {copyBeforeUpgrade,returnedBefore,upgradeCopies} from './upgrades'
 import {checkEntryDate,entryDates} from './entryGuard'
 import {copiedToday} from './offsite'
-const schema=12
+const schema=13
 const optionalTables='CREATE TABLE IF NOT EXISTS entry_drafts(scope TEXT, request TEXT, payload BLOB NOT NULL, PRIMARY KEY(scope,request)) STRICT; CREATE TABLE IF NOT EXISTS purchase_adjustments(document INTEGER PRIMARY KEY REFERENCES purchase_docs(id) ON DELETE CASCADE,data TEXT NOT NULL) STRICT; CREATE TABLE IF NOT EXISTS bill_copies(period INTEGER,id TEXT,ref TEXT,data TEXT NOT NULL,PRIMARY KEY(period,id,ref)) STRICT; CREATE TABLE IF NOT EXISTS backup_access(id INTEGER PRIMARY KEY CHECK(id=1), salt BLOB NOT NULL, sealed BLOB NOT NULL) STRICT; CREATE TABLE IF NOT EXISTS local_access(id INTEGER PRIMARY KEY CHECK(id=1), token BLOB NOT NULL) STRICT; CREATE TABLE IF NOT EXISTS business_secret(id INTEGER PRIMARY KEY CHECK(id=1), sealed BLOB NOT NULL) STRICT; CREATE TABLE IF NOT EXISTS customer_secrets(party INTEGER PRIMARY KEY REFERENCES parties(id) ON DELETE CASCADE,sealed BLOB NOT NULL) STRICT; '
 // Each step moves the database up one version in its own transaction.
 const migrations:Record<number,(db:DatabaseSync)=>void>={2:upgrade,3:migrateStock,4:migrateBook,5:migratePurchases,6:migrateSales,7:migrateEvents,8:migrateCash,9:migrateTax,10:migrateMaster,
  11:db=>{
   db.exec('BEGIN IMMEDIATE')
   try{db.exec(settingsTable+'; PRAGMA user_version=12; COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
+ },
+ // Tables are unchanged. Bills and credit notes made from here on carry a tax rule that earlier versions cannot read,
+ // so those versions must not open the file. Full A4 was the old default; retail bills now start on half a sheet.
+ 12:db=>{
+  db.exec('BEGIN IMMEDIATE')
+  try{
+   const invoice=readSetting(db,'invoice')
+   if(invoice?.paper==='A4')writeSetting(db,'invoice',{...invoice,paper:'Half'})
+   db.exec('PRAGMA user_version=13; COMMIT')
+  }catch(e){db.exec('ROLLBACK');throw e}
  }}
 export class Store{
  private db:DatabaseSync

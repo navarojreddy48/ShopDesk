@@ -32,7 +32,7 @@ export function InvoiceSettings({v,busy,send}:{v:View,busy:boolean,send:(cmd:Com
  if(await send('preferences',{invoice:x}))say('Invoice preferences saved.')
  }}>
  <div className="fields">
- <label>Paper size<select value={x.paper} onChange={e=>update({paper:e.target.value as InvoiceChoices['paper']})}><option>A4</option><option>A5</option><option value="80">80 mm receipt</option></select></label>
+ <label>Paper size<select name="defaultPaper" value={x.paper} onChange={e=>update({paper:e.target.value as InvoiceChoices['paper']})}><option value="Half">Half A4 for retail, full A4 for wholesale</option><option>A4</option><option>A5</option><option value="80">80 mm receipt</option></select></label>
  <label>Invoice language<select value={x.telugu?'te':'en'} onChange={e=>update({telugu:e.target.value==='te'})}><option value="en">English</option><option value="te">తెలుగు</option></select></label>
  <label>UPI ID for unpaid invoices<input name="payeeVpa" maxLength={192} value={x.id} onChange={e=>update({id:e.target.value.trim()})}/></label>
  <label>Business logo<input type="file" disabled={loading} accept="image/png,image/jpeg" onChange={e=>{const f=e.target.files?.[0];if(f)void upload(f);e.target.value=''}}/></label>

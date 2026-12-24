@@ -20,7 +20,7 @@ export function issues(s:Invoice){
  }
  if(s.customerGST&&!validGST(s.customerGST))out.push('Check customer GSTIN')
  try{
-  const {lines,...totals}=calculate(d)
+  const {lines,...totals}=calculate(d,s.rule??1)
   if(Object.entries(totals).some(([k,v])=>v!==s.result[k as keyof typeof totals])||
    lines.length!==s.result.lines.length||lines.some((line,i)=>Object.entries(line).some(([k,v])=>v!==s.result.lines[i]?.[k as keyof typeof line])))out.push('Saved amounts differ from recalculation')
  }catch{out.push('Unable to recalculate invoice')}

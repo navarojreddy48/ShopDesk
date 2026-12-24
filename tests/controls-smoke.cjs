@@ -69,13 +69,20 @@ async function run(){
  await click('Save Invoice');await click('Confirm sale');await p.locator('.billTitle').waitFor()
  assert.equal(await p.getByText('TEST COPY').count(),0)
  const bill=await p.locator('.billBody').innerText()
- for(const text of ['Tax Invoice','Original for recipient','FL/2026/114','Telangana (36)','Reverse charge: No','Rupees six hundred and thirty only'.replace(' and',''),'A/c 001122334455','Authorised signature'])assert.ok(bill.includes(text),text)
+ for(const text of ['Tax Invoice','Original for recipient','FL/2026/114','Telangana (36)','Reverse charge: No','Rupees six hundred and thirty only'.replace(' and',''),'Authorised signature'])assert.ok(bill.includes(text),text)
+ assert.ok(!bill.includes('A/c'),'a paid bill does not ask for a transfer')
  await shot('invoice')
- for(const [paper,pages] of [['A4',1],['A5',1],['80',1]]){
+ for(const [paper,pages] of [['Half',1],['A4',1],['A5',1],['80',1]]){
   await p.locator('[name=paper]').selectOption(paper)
   const bytes=Buffer.from(Object.values(await p.evaluate(async()=>[...await window.printPreview()])));if(samples)fs.writeFileSync(path.join(samples,'invoice-'+paper+'.pdf'),bytes)
   assert.equal(bytes.toString('latin1').match(/\/Type\s*\/Page\b/g).length,pages,paper)
  }
+ // Two bills share one sheet: the shop copy sits under the customer's, and nothing is cut.
+ await p.locator('[name=paper]').selectOption('Half');assert.equal(await p.locator('.halfPage .slot').count(),1);await p.locator('[name=otherHalf]').selectOption('shop');assert.equal(await p.locator('.a4Sheet .slot .billBody').count(),2)
+ assert.ok(await p.evaluate(()=>[...document.querySelectorAll('.slot')].every(x=>x.scrollHeight<=x.clientHeight&&x.scrollWidth<=x.clientWidth)))
+ {const bytes=Buffer.from(await p.evaluate(async()=>[...await window.printPreview()]));assert.equal(bytes.toString('latin1').match(/\/Type\s*\/Page\b/g).length,1)}
+ // A long footer no longer fits half a page, so the bill moves to full A4 by itself.
+ await p.locator('[name=otherHalf]').selectOption('');await p.locator('.billBrand h2').first().evaluate(x=>{x.style.paddingTop='90mm'});await see('This bill is too long for half a page, so it prints on full A4.')
  await p.locator('[name=paper]').selectOption('A4');await p.locator('[name=invoiceCopy]').selectOption('both')
  {const bytes=Buffer.from(await p.evaluate(async()=>[...await window.printPreview()]));if(samples)fs.writeFileSync(path.join(samples,'invoice-both.pdf'),bytes);assert.equal(bytes.toString('latin1').match(/\/Type\s*\/Page\b/g).length,2)}
  await home();await click('GST reports');await see('saved before official billing started: 1.');await click('HSN & rates');await see('HSN missing');await shot('rates');await home()
