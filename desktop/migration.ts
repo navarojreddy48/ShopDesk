@@ -2,7 +2,7 @@ import {lstatSync,readFileSync,readdirSync} from 'node:fs'
 import {join} from 'node:path'
 import type {View} from '../shared/types'
 import {Notice} from './inventory'
-import {inspectTable} from './recovery'
+import {inspectTable} from './sourceFiles'
 const fields={
  SETUP:'FIN_STRT FIN_END',MASTER:'CODE DESC TYPE CITY PHONE1',PARTY:'PARNAME CITY PHONENO MANDAL',
  ITEM:'ITEMCODE DESC ITEMGROUP UOM OPBALQTY STOCK PACKING TECHCODE',

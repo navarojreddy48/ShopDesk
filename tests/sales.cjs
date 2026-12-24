@@ -85,44 +85,38 @@ test('restore sales, payments, history and linked stock without reposting',t=>{
  assert.equal(r.sales.length,1)
 })
 
-test('phone customer and protected ID are atomic, replay safe and recoverable',t=>{
- const {db,ok,reject,state,file}=setup(t)
- const customerIdNumber='234567890123'
+test('phone customer is atomic and replay safe, and full Aadhaar numbers are refused',t=>{
+ const {ok,reject,state}=setup(t)
  const newCustomer={name:'Sample grower',phone:'+91 90000 00123',village:'Demo'}
- const d=sale({party:null,newCustomer,customerIdNumber,cash:'0'})
+ const d=sale({party:null,newCustomer,cash:'0'})
  reject({...d,lines:[line({quantity:'99'})]})
  assert.equal(state().book.people.length,1)
- reject({...d,customerIdNumber:'2345'})
+ reject({...d,customerIdNumber:'234567890123'})
  const v=ok('sale',d)
  const id=v.sales[0].draft.party
  assert.equal(v.book.people.find(p=>p.id===id).phone,'9000000123')
- assert.equal(db.recovery.readId(id),customerIdNumber)
- assert.ok(!JSON.stringify(v).includes(customerIdNumber))
  assert.ok(!JSON.stringify(v.sales).includes('9000000123'))
  assert.equal(ok('sale',d).book.people.length,2)
  reject({...d,request:crypto.randomUUID(),newCustomer:{...newCustomer,phone:'09000000123'}})
  assert.equal(state().sales.length,1)
- const backup=ok('backup').backups[0]
- const next='next-owner-password'
+})
+
+test('a full ID saved earlier stays protected, moves with backups and follows a password change',t=>{
+ const {db,ok,file}=setup(t),number='234567890123'
+ ok('party',{...cust,id:1,extra:{father:'Example'}})
+ db.recovery.storeId(1,number)
+ assert.equal(db.recovery.readId(1),number)
+ assert.ok(!JSON.stringify(ok('status')).includes(number))
+ assert.ok(db.dispatch('party',{...cust,id:1,extra:{aadhaarTail:'9999'}}).error)
+ const backup=ok('backup').backups[0],next='next-owner-password'
  ok('password',{old:password,password:next})
- assert.equal(db.recovery.readId(id),customerIdNumber)
- ok('logout');assert.throws(()=>db.recovery.readId(id))
+ assert.equal(db.recovery.readId(1),number)
+ ok('logout');assert.throws(()=>db.recovery.readId(1))
  ok('login',{name:'owner',password:next})
  ok('preview',{file:backup,password})
  ok('restore',{confirm:'RESTORE',password:next})
- assert.equal(db.recovery.readId(id),customerIdNumber)
- for(const f of [file,file+'-wal'])if(fs.existsSync(f))assert.ok(!fs.readFileSync(f).includes(Buffer.from(customerIdNumber)))
-})
-
-test('attach a full ID to an existing customer without overwriting other details',t=>{
- const {ok,db,reject,state}=setup(t)
- ok('party',{...cust,id:1,extra:{aadhaarTail:'0123',father:'Example'}})
- reject(sale({customerIdNumber:'234567890125'}))
- ok('sale',sale({customerIdNumber:'234567890123'}))
- assert.equal(db.recovery.readId(1),'234567890123')
- assert.equal(state().masters.details.find(d=>d.id===1&&d.kind==='party').data.father,'Example')
- assert.ok(db.dispatch('party',{...cust,id:1,extra:{aadhaarTail:'9999'}}).error)
- assert.equal(state().book.people.length,1)
+ assert.equal(db.recovery.readId(1),number)
+ for(const f of [file,file+'-wal'])if(fs.existsSync(f))assert.ok(!fs.readFileSync(f).includes(Buffer.from(number)))
 })
 
 test('different customers without phone numbers can be created on sale',t=>{

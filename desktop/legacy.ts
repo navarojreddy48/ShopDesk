@@ -3,7 +3,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {createHash,createCipheriv,createDecipheriv,randomBytes,randomUUID} from 'node:crypto'
 import {join,relative} from 'node:path'
 import {existsSync,lstatSync,readFileSync,readdirSync,renameSync} from 'node:fs'
-import {inspectTable} from './recovery'
+import {inspectTable} from './sourceFiles'
 import {z} from 'zod'
 
 export type Vault={encryptString:(s:string)=>Buffer,decryptString:(b:Buffer)=>string}

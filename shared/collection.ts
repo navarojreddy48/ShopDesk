@@ -1,10 +1,11 @@
 import type {View} from './types'
 import {supplierAccount} from './payables'
 import {account} from './settlement'
+import {partyChange} from './cash'
 
 export function collectionPlan(v:View,party:number,date:string,amount:number){
  const {initial,due}=supplierAccount(v,party)
- const paid=(v.cash||[]).reduce((n,c)=>c.customer===party?n+BigInt(c.amount):n,0n)
+ const paid=(v.cash||[]).reduce((n,c)=>c.customer===party?n-partyChange(c)!.change:n,0n)
  const opening=Number(-initial-paid)
  const sources:{invoice:string,revision:number,available:number}[]=[]
  if(opening>0)sources.push({invoice:'',revision:0,available:opening})

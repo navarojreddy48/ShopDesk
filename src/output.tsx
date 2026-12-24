@@ -1,8 +1,9 @@
 import {PrintPreview} from './printPreview'
-import {useState,useEffect,useRef} from 'react'
+import {useState,useEffect,useRef,useContext} from 'react'
+import {Office,TrialLabel} from './office'
 import {Printer,FileSpreadsheet,FileDown} from 'lucide-react'
-export function Output({title,invoice=false,autoPrint=false,paper,onPaper}:{paper?:string,onPaper?:(value:string)=>void,title:string,invoice?:boolean,autoPrint?:boolean}){
- const tools=useRef<HTMLDivElement>(null)
+export function Output({title,invoice=false,autoPrint=false,paper,onPaper,official:own}:{official?:boolean,paper?:string,onPaper?:(value:string)=>void,title:string,invoice?:boolean,autoPrint?:boolean}){
+ const tools=useRef<HTMLDivElement>(null),office=useContext(Office),official=own??office.official
  useEffect(()=>{
   function key(e:KeyboardEvent){
    if(e.ctrlKey&&e.key.toLowerCase()==='p'&&!document.querySelector('dialog[open]')){
@@ -16,10 +17,10 @@ export function Output({title,invoice=false,autoPrint=false,paper,onPaper}:{pape
  const [busy,wait]=useState(false),[message,status]=useState('')
  async function save(format:'pdf'|'xlsx'){
   const root=document.querySelector<HTMLElement>('.saleCopy')!
-  const rows:string[][]=[['ShopDesk / TEST COPY / NOT FOR TAX USE'],[title]]
+  const rows:string[][]=[[official?'ShopDesk':'ShopDesk / TEST COPY / NOT FOR TAX USE'],[title]]
   if(format==='xlsx'){
    for(const el of root.querySelectorAll<HTMLElement>('h2,h3,p,tr,.invoiceTotals>div,.counts>section,.identity,.customNote')){
-    if(el.closest('.outputTools'))continue
+    if(el.closest('.outputTools,.nextCopy'))continue
     if(el.matches('tr')){
      const cells=Array.from(el.children).filter(x=>!x.classList.contains("outputTools")).map(x=>(x as HTMLElement).innerText)
      if(el.querySelector('th'))cells.unshift('#header')
@@ -43,5 +44,5 @@ export function Output({title,invoice=false,autoPrint=false,paper,onPaper}:{pape
  </div>{preview&&<PrintPreview title={title} close={()=>show(false)} save={()=>save('pdf')}/>}{message&&<p role="status">{message}</p>}</div>
 }
 export function Heading({title}:{title:string}){
- return <div className="reportHeading"><strong>TEST COPY · NOT FOR TAX USE</strong><h3>{title}</h3><Output title={title}/></div>
+ return <div className="reportHeading"><TrialLabel/><h3>{title}</h3><Output title={title}/></div>
 }

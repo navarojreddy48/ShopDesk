@@ -12,7 +12,7 @@ export async function saveDocument(win:BrowserWindow,data:unknown){
  const {title,format,rows}=output.parse(data)
  const name=title.replace(/[^a-zA-Z0-9 _-]/g,'-').slice(0,90).trim()
  const bytes=format==='pdf'?await printCopy(win):await workbook(rows)
- const result=await dialog.showSaveDialog(win,{title:'Save test copy',defaultPath:'ShopDesk - '+name+'.'+format,filters:[{name:format.toUpperCase(),extensions:[format]}]})
+ const result=await dialog.showSaveDialog(win,{title:'Save document',defaultPath:'ShopDesk - '+name+'.'+format,filters:[{name:format.toUpperCase(),extensions:[format]}]})
  if(result.canceled||!result.filePath)return 'Cancelled'
  if(extname(result.filePath).toLowerCase()!=='.'+format)return 'Choose a .'+format+' file.'
  await writeFile(result.filePath,Buffer.from(bytes as ArrayBuffer))

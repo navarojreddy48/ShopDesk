@@ -7,7 +7,9 @@ const file=path.join(tmp,'fixture.sqlite')
 let db=new Store(file)
 const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost/'})
 for(const k of ['window','document','HTMLElement','Node','FormData','MutationObserver'])global[k]=dom.window[k]
-window.desk=Object.fromEntries(['setup','login','logout','status','settings','access','password','business','year','check','backup','backupKey','preview','restore','cancel','product','lot','move','party','opening','purchase','sale','settle','cash','tax','master'].map(c=>[c,d=>Promise.resolve(db.dispatch(c,d))]))
+window.desk=Object.fromEntries(['setup','login','logout','status','settings','access','password','business','year','check','backup','backupKey','preview','restore','cancel','product','lot','move','party','opening','purchase','sale','settle','cash','tax','master','lock','unlock','preferences','books','numbers','official','eraseIds','openings'].map(c=>[c,d=>Promise.resolve(db.dispatch(c,d))]))
+let screenLock;window.onScreenLock=f=>{screenLock=f;return ()=>{}}
+window.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','')};window.HTMLDialogElement.prototype.close=function(){this.removeAttribute('open')}
 require.extensions['.css']=()=>{}
 fs.copyFileSync('src/style.css','build/src/style.css')
 const {screen}=require('@testing-library/react')
@@ -124,10 +126,24 @@ async function run(){
  await click('Bank reconciliation');await fill('closingAmount','0');await fill('closingNote','Statement check')
  await click('Review statement');await click('Confirm review');await see('Review saved. Book balances unchanged.')
  await click('Expenses');await see('Year expenses · ₹12.34');await click('Party ledger');await click('Day book');await see('Daily activity')
+ // A wrong voucher is reversed, and the counted day asks for a reason.
+ await click('Vouchers');await user.type(screen.getByLabelText('Find voucher'),'Office paper');await click('Open voucher');await click('Reverse this voucher');await fill('reversalReason','Entered twice');await click('Post reversal')
+ await see(/is already closed/);assert.equal(db.dispatch('status').view.cash.some(c=>c.kind==='Reversal'),false)
+ await fill('closedReason','Slip was wrong');await click('Save with this reason');await see('Cash book updated')
+ await click('Expenses');await see('Year expenses · ₹0.00');await click('Vouchers');await see(/Expense · Reversed/)
+ // The screen lock keeps what was typed.
+ await click('New voucher');await fill('voucherNote','Half typed');db.hold();screenLock();await see(/is locked/)
+ await fill('unlockPassword','wrong-password');await click('Unlock');for(let i=0;i<50&&!document.querySelector('.lockScreen [role=alert]');i++)await new Promise(r=>setTimeout(r,20));assert.ok(document.querySelector('.lockScreen [role=alert]'))
+ await fill('unlockPassword',pass);await click('Unlock');for(let i=0;i<50&&document.querySelector('.lockScreen');i++)await new Promise(r=>setTimeout(r,20))
+ assert.equal(document.querySelector('.lockScreen'),null);assert.equal(document.querySelector('[name=voucherNote]').value,'Half typed')
+ await click('Back to dashboard');await click('Start official billing');await see('Set a backup password in Backups.')
+ assert.equal(screen.getByRole('button',{name:'Start official billing'}).closest('fieldset').disabled,true)
  await click('Back to dashboard');await click('Backups');await click('Back up now');await see('Encrypted backup verified')
  await click('Check database');await see('Database integrity checks passed')
  await user.selectOptions(document.querySelector('select'),db.recovery.list()[0]);await fill('secret',pass);await click('Verify snapshot')
  await see('VERIFIED SNAPSHOT');await fill('password',pass);await fill('confirm','RESTORE');await click('Restore verified snapshot');await see('Snapshot restored')
+ await click('Back to dashboard');await click('Point of sale');await see('Confirm bill numbers first')
+ await click('Back to dashboard');await click('Safety & settings');await click('Confirm last printed numbers');await see('Bill numbers confirmed')
  await click('Back to dashboard');await click('Business');assert.equal(document.querySelector('[name=minutes]'),null);await fill('shop','Reopened shop');await click('Save business details');await see('Business details saved')
  await click('Back to dashboard');await click('Sign out');await see('Welcome back')
  db.close();db=new Store(file)

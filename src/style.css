@@ -628,7 +628,7 @@ dialog.purchaseProductEditor{width:min(880px,96vw);max-height:92vh;padding:0}
 .portalDesk main .buyWork .receiptChoice{flex:1;min-width:200px}
 .portalDesk main .buyWork .receiptChoice label,.portalDesk main .sellWork .settlementLine .method label{display:flex;align-items:center;gap:5px;margin:0;white-space:nowrap}
 .portalDesk main .buyWork .receiptChoice input,.portalDesk main .sellWork .method input[type=checkbox],.portalDesk main .sellWork .settlementLine .checkline input{width:14px;height:14px;min-height:0;flex:none;margin:0;accent-color:var(--brand)}
-.portalDesk main .sellWork .settlementLine{display:flex;flex-wrap:nowrap;gap:9px;overflow:auto}
+.portalDesk main .sellWork .settlementLine{display:flex;flex-wrap:wrap;gap:9px}
 .portalDesk main .sellWork .settlementLine>label,.portalDesk main .sellWork .method{flex:1 1 0;min-width:88px;max-width:none;white-space:nowrap}
 .portalDesk main .sellWork .settlementLine .checkline{flex:0 0 auto;min-width:0}
 .portalDesk main .sellWork .method input[type=number]{width:100%;margin-bottom:0}
@@ -643,7 +643,7 @@ dialog.purchaseProductEditor{width:min(880px,96vw);max-height:92vh;padding:0}
 .portalDesk main .buyWork .buyline:has([name^=itemDiscount])>label:not(.purchaseBatch){flex:1 1 72px;min-width:65px;font-size:12px}
 .portalDesk main .buyWork .buyline:has([name^=itemDiscount])>label:has([name^=purchaseGst]){flex:0 0 50px;min-width:50px}
 
-.portalDesk main .buyWork .settlementLine{flex-wrap:nowrap;gap:7px;overflow-x:auto}
+.portalDesk main .buyWork .settlementLine{flex-wrap:wrap;gap:7px}
 .portalDesk main .buyWork .settlementLine>label,.portalDesk main .buyWork .method{flex:1 1 0;min-width:86px;white-space:nowrap}
 .portalDesk main .buyWork .settlementLine .checkline{flex:0 0 auto}
 .portalDesk main .buyWork .method label{display:flex;align-items:center;gap:5px}
@@ -958,3 +958,52 @@ html:has(.sellWork,.buyWork){scroll-padding-bottom:calc(84px*var(--scale))}
 
 .changeLock summary{cursor:pointer;width:fit-content;font-weight:600;color:#166534}
 .changeLock[open] summary{margin-bottom:16px}
+/* Lock and reason dialogs sit above every screen. */
+.lockScreen{border:0;padding:0;margin:0;width:100vw;height:100vh;max-width:none;max-height:none;background:var(--page);color:var(--ink)}
+.lockScreen[open]{display:grid;place-items:center}
+.lockScreen form{width:min(420px,92vw);padding:32px;background:white;border:1px solid var(--line);border-radius:14px;zoom:var(--scale)}
+.lockScreen form>svg{color:var(--brand)}
+.lockScreen h2{margin:10px 0 4px}
+.lockScreen small{color:var(--muted)}
+.askReason{margin:auto;border:0;border-radius:12px;padding:0;width:min(520px,92vw);color:var(--ink)}
+.askReason[open]{zoom:var(--scale)}
+.askReason::backdrop{background:#0f172ab0}
+.askReason form{padding:24px}
+.askReason h3{margin:0 0 8px}
+.askReason button:not(.secondary){background:var(--brand);color:white}
+@media print{.lockScreen,.askReason{display:none!important}}
+/* Setup screens */
+.todo{list-style:none;padding:0;margin:0}
+.todo li{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--line)}
+@media screen{
+.portalDesk main .numberFields{grid-template-columns:repeat(4,minmax(0,1fr))}
+.portalDesk main details>summary{cursor:pointer;width:fit-content;font-weight:600;color:#166534}
+.portalDesk main details[open]>summary{margin-bottom:14px}
+.portalDesk main .openingTable td{vertical-align:middle;padding-block:8px}
+.portalDesk main .openingTable :is(input,select){margin:0;min-width:140px}
+.portalDesk main .openingTable input{text-align:right;max-width:180px}
+.portalDesk main .openingsDesk .fields .checkline{align-self:end;min-height:40px}
+.portalDesk main fieldset>label.checkline{margin:0 0 12px}
+}
+/* Printed invoice */
+.billTitle{display:flex;align-items:baseline;justify-content:space-between;gap:4mm}
+.billTitle span{font-size:.9em}
+.billSheet .billBody .billWords{font-weight:600;margin:2mm 0}
+.billSheet:not(.thermal) .billBody .hsnSummary :is(td,th){padding:1mm;width:auto}
+.billSheet:not(.thermal) .billBody .hsnSummary :is(td,th):first-child{width:auto}
+.billSheet .billBody .hsnSummary{width:100%;break-inside:avoid}
+.billSheet .billSign p:last-child{border-top:0;margin-top:0;padding-top:0}
+@media screen{.nextCopy{border-top:2px dashed var(--line);padding-top:8mm}}
+@media print{.nextCopy{break-before:page}}
+.thermal .billBody,.thermal .billBody :is(p,td,.identity,.invoiceTotals,.billWords){font:9pt/1.25 Arial}
+.thermal .billBody :is(.identity,.billWords,b){font-weight:bold}
+.thermal .billTitle{flex-wrap:wrap}
+@media screen{
+.portalDesk main .openingsDesk{width:100%;max-width:none}
+.portalDesk main .openingTable select{min-width:185px}
+}
+.oneLine{display:inline-block;white-space:pre}
+.lockScreen .actions{display:flex;align-items:center;gap:12px;margin:18px 0 14px}
+.lockScreen .actions button{margin:0}
+.lockScreen small{display:block;font-weight:400;letter-spacing:0;text-transform:none}
+@media screen{.portalDesk main .recovery>article:has(.sectionHead+.row,.row>strong){grid-column:1/-1}}

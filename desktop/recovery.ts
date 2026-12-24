@@ -4,6 +4,7 @@ import {cashEntries,postCash,cashSchema} from './cash'
 import {DatabaseSync} from 'node:sqlite'
 import {createHmac,randomUUID,randomBytes,createCipheriv,createDecipheriv,createHash} from 'node:crypto'
 import {gzipSync,gunzipSync} from 'node:zlib'
+import {Worker} from 'node:worker_threads'
 import {join} from 'node:path'
 import {mkdirSync,readFileSync,writeFileSync,renameSync,readdirSync,statSync,lstatSync,rmSync,openSync,readSync,closeSync} from 'node:fs'
 import {backupKey,decrypt,encrypt,identityOf,isLocked,newLock,saltOf,signInKey,type Lock} from './backupLock'
@@ -16,9 +17,10 @@ import {salesSchema,sales,restoreSales} from './sales'
 import {eventSchema,entries,restoreEvents} from './settlement'
 import {carrySchema,carries} from './yearBooks'
 import {restoreCarries} from './yearOpening'
-export {Notice}
-export const year=z.number().int().min(1900).max(2199)
-export const business=z.strictObject({address:z.string().trim().max(300),gstin:z.string().trim().toUpperCase().regex(/^([A-Z0-9]{15})?$/),phone:z.string().trim().max(24)})
+import {exportSettings,importSettings,lastNumbers,portableSettings,raiseFloors,writeSetting} from './settings'
+import {accountNumber,billingRows,business,legacyDetails,legacyProfile,offsets,saveBases,writeDetails,year} from './profile'
+import {manifest,inspectFolder,stage} from './sourceFiles'
+import {billCopies,copySchema,writeCopy} from './billCopies'
 export function upgrade(db:DatabaseSync){
  db.exec('BEGIN IMMEDIATE')
  try{
@@ -35,73 +37,7 @@ export function upgrade(db:DatabaseSync){
 export function integrity(db:DatabaseSync){
  if(db.prepare('PRAGMA integrity_check').get()?.integrity_check!=='ok'||db.prepare('PRAGMA foreign_key_check').get())throw new Notice('Database integrity check failed. Stop editing and keep existing backups.')
 }
-const fileName=z.string().regex(/^[A-Z0-9_-]{1,48}\.DBF$/)
-const manifest=z.array(z.strictObject({file:fileName,records:z.number().int().nonnegative(),deleted:z.number().int().nonnegative(),digest:z.string().regex(/^[a-f0-9]{64}$/)}).refine(r=>r.deleted<=r.records)).max(500)
-export function inspectTable(file:string,b:Buffer){
-  if(b.length<33)throw new Notice('Incomplete DBF header.')
-  const records=b.readUInt32LE(4),h=b.readUInt16LE(8),w=b.readUInt16LE(10)
-  if(![3,48].includes(b[0])||h<33||w<1||h+records*w>b.length)throw new Notice('Unsupported or truncated DBF table.')
-  let deleted=0
-  for(let j=h;j<h+records*w;j+=w){
-   if(b[j]===42)deleted++
-   else if(b[j]!==32)throw new Notice('Invalid DBF row marker.')
-  }
-  return {file:file.toUpperCase(),records,deleted,digest:createHash('sha256').update(b).digest('hex')}
-}
-export function inspectFolder(dir:string){
- const rows=[]
- for(const file of readdirSync(dir).filter(n=>/\.dbf$/i.test(n))){
-  const path=join(dir,file),stat=lstatSync(path)
-  if(!stat.isFile()||stat.isSymbolicLink()||stat.size>64*1024*1024||rows.length>=500)throw new Notice('Choose a single year folder of ordinary DBF files.')
-  const b=readFileSync(path)
-  rows.push(inspectTable(file,b))
- }
- if(!rows.length)throw new Notice('Choose an extracted financial-year folder containing DBF files.')
- return manifest.parse(rows)
-}
-function stage(db:DatabaseSync,rows:z.infer<typeof manifest>){
- db.exec('DELETE FROM staging')
- const put=db.prepare('INSERT INTO staging VALUES(?,?,?,?)')
- for(const r of rows)put.run(r.file,r.records,r.deleted,r.digest)
-}
-export function scan(db:DatabaseSync,dir:string){stage(db,inspectFolder(dir))}
-const info=z.string().max(120)
-const legacyProfile=z.strictObject({year:year.optional(),alternate:info,fertilizer:info,wholesale:info,pesticide:info,seed:info,cotton:info,bank:info,branch:info,accountTail:z.string().max(4),ifsc:info})
-const accountNumber=z.string().regex(/^[0-9]{4,34}$/)
-export const businessForm=business.extend({shop:z.string().trim().min(2).max(80).optional(),
- details:legacyProfile.omit({year:true,accountTail:true}).optional(),account:accountNumber.optional(),removeAccount:z.boolean().optional()})
-function legacyDetails(db:DatabaseSync){
- if(!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='business_extra'").get())return
- const row=db.prepare('SELECT data FROM business_extra WHERE id=1').get()
- return row?legacyProfile.parse(JSON.parse(String(row.data))):undefined
-}
-export function writeDetails(db:DatabaseSync,data?:z.infer<typeof legacyProfile>){
- db.exec('CREATE TABLE IF NOT EXISTS business_extra(id INTEGER PRIMARY KEY CHECK(id=1),data TEXT NOT NULL) STRICT')
- if(data)db.prepare('INSERT OR REPLACE INTO business_extra VALUES(1,?)').run(JSON.stringify(legacyProfile.parse(data)))
- else db.exec('DELETE FROM business_extra')
-}
 const protectedRows=z.array(z.strictObject({party:z.number().int().positive(),value:z.string().regex(/^[2-9]\d{11}$/)}))
-const offsets=z.record(z.string().regex(/^[FPSO][RW]$/),z.number().int().min(0).max(999999999))
-function billingRows(db:DatabaseSync){
- if(!db.prepare("SELECT 1 FROM sqlite_master WHERE name='billing_start'").get())return []
- return db.prepare('SELECT period,data FROM billing_start').all().map(row=>({period:Number(row.period),bases:offsets.parse(JSON.parse(String(row.data)))}))
-}
-export function saveBases(db:DatabaseSync,period:number,bases:Record<string,number>){
- db.exec('CREATE TABLE IF NOT EXISTS billing_start(period INTEGER PRIMARY KEY,data TEXT NOT NULL) STRICT')
- db.prepare('INSERT INTO billing_start VALUES(?,?)').run(period,JSON.stringify(offsets.parse(bases)))
-}
-export const copySchema=z.strictObject({
- period:year,id:z.string().regex(/^original-\d+$/),ref:z.string().max(180).regex(/^(?:[FPSO]R\/\d+|(?:PV|DR)\/.*\/.+)$/),
- date:z.iso.date(),party:z.string().trim().min(1).max(400),
- lines:z.array(z.strictObject({item:z.string().trim().min(1).max(600),qty:z.string().regex(/^\d{1,10}(\.\d{1,3})?$/),rate:z.string().regex(/^\d{1,10}(\.\d{1,4})?$/),amount:z.string().regex(/^\d{1,12}(\.\d{1,2})?$/)})).min(1).max(500)
-}).refine(c=>c.date>=c.period+'-04-01'&&c.date<=(c.period+1)+'-03-31')
-export type BillCopy=z.infer<typeof copySchema>
-export function billCopies(db:DatabaseSync):BillCopy[]{
- return db.prepare('SELECT data FROM bill_copies').all().map(r=>copySchema.parse(JSON.parse(String(r.data))))
-}
-export function writeCopy(db:DatabaseSync,c:BillCopy){
- db.prepare('INSERT OR REPLACE INTO bill_copies VALUES(?,?,?,?)').run(c.period,c.id,c.ref,JSON.stringify(c))
-}
 const portableDraft=z.strictObject({
  scope:z.string().max(256),request:z.string().min(1).max(100),data:z.string().max(2000000)
 }).refine(row=>{
@@ -112,6 +48,7 @@ const portableDraft=z.strictObject({
  }catch{return false}
 })
 const snapshot=z.strictObject({
+ settings:portableSettings.optional(),
  drafts:z.array(portableDraft).optional(),
  copies:z.array(copySchema).optional(),
  carries:carrySchema.optional(),
@@ -124,18 +61,10 @@ const snapshot=z.strictObject({
 type Snapshot=z.infer<typeof snapshot>
 function capture(db:DatabaseSync,customerIds:z.infer<typeof protectedRows>,drafts:z.infer<typeof portableDraft>[],bankAccount?:string){
  const p=db.prepare('SELECT * FROM profile').get()!,w=db.prepare('SELECT * FROM workspace').get()!
- return snapshot.parse({carries:carries(db),drafts,copies:billCopies(db),numbering:billingRows(db),bankAccount,legacyProfile:legacyDetails(db),customerIds,schema:11,masters:masters(db),tax:reviews(db,true),cash:cashEntries(db,true),settlements:entries(db,true),sales:sales(db,true),purchases:purchases(db,true),book:book(db,true),inventory:stock(db,true),identity:p.identity,created:new Date().toISOString(),shop:w.shop,owner:w.name,
+ return snapshot.parse({settings:exportSettings(db),carries:carries(db),drafts,copies:billCopies(db),numbering:billingRows(db),bankAccount,legacyProfile:legacyDetails(db),customerIds,schema:11,masters:masters(db),tax:reviews(db,true),cash:cashEntries(db,true),settlements:entries(db,true),sales:sales(db,true),purchases:purchases(db,true),book:book(db,true),inventory:stock(db,true),identity:p.identity,created:new Date().toISOString(),shop:w.shop,owner:w.name,
  business:{address:p.address,gstin:p.gstin,phone:p.phone},active:p.active,
  years:db.prepare('SELECT start FROM years ORDER BY start').all().map(r=>r.start),
  staging:db.prepare('SELECT * FROM staging').all(),events:db.prepare('SELECT time,actor,action FROM audit ORDER BY id').all()})
-}
-export const billingFor=(db:DatabaseSync,period:number)=>billingRows(db).find(row=>row.period===period)?.bases
-export function profile(db:DatabaseSync){
- const p=db.prepare('SELECT address,gstin,phone,active FROM profile').get() as {address:string,gstin:string,phone:string,active:number|null}
- const years=db.prepare('SELECT start FROM years ORDER BY start DESC').all().map(r=>Number(r.start))
- const stats=db.prepare('SELECT count(*) AS files,coalesce(sum(records-deleted),0) AS records,coalesce(sum(deleted),0) AS deleted FROM staging').get() as {files:number,records:number,deleted:number}
- const log=db.prepare('SELECT created,kind,result FROM recovery ORDER BY id DESC LIMIT 10').all() as {created:string,kind:string,result:string}[]
- return {...p,billing:billingRows(db).find(row=>row.period===p.active)?.bases,legacyProfile:legacyDetails(db),years,stats:{...stats},log}
 }
 const pattern=/^\d{13}-(manual|hourly|safety)-[a-f0-9-]{36}\.shopdesk$/
 const derive=signInKey
@@ -164,15 +93,32 @@ export function expiredCopies(files:string[],now=Date.now()){
  }
  return expired
 }
+export type CopyJob={folder:string,kind:'manual'|'hourly'|'safety',customerIds:z.infer<typeof protectedRows>,drafts:z.infer<typeof portableDraft>[],bankAccount?:string,key:Buffer,salt?:Buffer}
+// Check, read, encrypt, write and read back one copy. Used directly for safety copies and by the backup worker.
+export function writeVerifiedCopy(db:DatabaseSync,job:CopyJob){
+ const own=!db.isTransaction
+ let s:Snapshot
+ if(own)db.exec('BEGIN')
+ try{integrity(db);s=capture(db,job.customerIds,job.drafts,job.bankAccount)}finally{if(own)db.exec('ROLLBACK')}
+ mkdirSync(job.folder,{recursive:true})
+ const name=Date.now()+'-'+job.kind+'-'+randomUUID()+'.shopdesk',file=join(job.folder,name)
+ const bytes=seal(s,job.key,job.salt)
+ if(bytes.length>maxFile)throw new Notice('Backup failed. Records exceed the snapshot size limit. Close ShopDesk and copy its data folder to another drive.')
+ writeFileSync(file+'.partial',bytes,{flag:'wx',flush:true})
+ open(readFileSync(file+'.partial'),job.key)
+ renameSync(file+'.partial',file)
+ return name
+}
 export class Recovery{
  private key?:Buffer
- private skipped=0
+ private skipped=''
+ private running?:Promise<string>
  private pending?:Snapshot
  private pendingLock?:Lock
  private headers=new Map<string,boolean>()
  private last=0
- constructor(private db:DatabaseSync,readonly folder:string,private vault?:Pick<typeof import('electron').safeStorage,'isEncryptionAvailable'|'encryptString'|'decryptString'>){}
- private snapshot(){
+ constructor(private db:DatabaseSync,readonly folder:string,private path=':memory:',private vault?:Pick<typeof import('electron').safeStorage,'isEncryptionAvailable'|'encryptString'|'decryptString'>){}
+ private parts(){
   const rows=this.db.prepare('SELECT * FROM entry_drafts ORDER BY rowid').all()
   if(rows.length&&!this.vault?.isEncryptionAvailable())throw new Notice('Cannot unlock saved drafts. Check Windows encryption before backing up.')
   // Drafts are bound to one Windows profile. An unreadable draft must never block a copy of the posted records.
@@ -180,8 +126,19 @@ export class Recovery{
    try{return [portableDraft.parse({scope:row.scope,request:row.request,data:this.vault!.decryptString(Buffer.from(row.payload as Uint8Array))})]}
    catch{return []}
   })
-  this.skipped=rows.length-drafts.length
-  return capture(this.db,this.privateRows(),drafts,this.readBank()||undefined)
+  // Saved numbers belong to one Windows account too. The posted records matter more than a number that can be typed again.
+  let lost=0,bankAccount:string|undefined
+  const customerIds=this.db.prepare('SELECT party FROM customer_secrets').all().flatMap(r=>{
+   try{return [{party:Number(r.party),value:this.readId(Number(r.party))}]}catch{lost++;return []}
+  })
+  try{bankAccount=this.readBank()||undefined}catch{lost++}
+  const drafts0=rows.length-drafts.length
+  this.skipped=[drafts0?drafts0+' unreadable drafts skipped':'',lost?lost+' unreadable saved numbers skipped':''].filter(Boolean).join(' · ')
+  return {customerIds,drafts,bankAccount}
+ }
+ private snapshot(){
+  const x=this.parts()
+  return capture(this.db,x.customerIds,x.drafts,x.bankAccount)
  }
  // Replay the same validation as a real restore, on an isolated empty database.
  verifyTransactions(target:Recovery){
@@ -206,6 +163,38 @@ export class Recovery{
  }
  private idKey(key=this.key,bank=false){
   if(!key)throw new Notice('Sign in first.')
+  // Prefer a random key held by Windows. The sign-in password alone must not be enough to open these numbers.
+  const sealed=this.windowsKey()
+  if(sealed)return sealed
+  return this.passwordKey(key,bank)
+ }
+ private windowsKey(){
+  const row=this.db.prepare('SELECT sealed FROM secret_key WHERE id=1').get()
+  if(!row)return
+  try{
+   const key=Buffer.from(this.vault!.decryptString(Buffer.from(row.sealed as Uint8Array)),'base64')
+   if(key.length!==32)throw Error()
+   return key
+  }catch{throw new Notice('This Windows account cannot unlock the saved numbers. Enter them again.')}
+ }
+ private makeWindowsKey(){
+  if(!this.vault?.isEncryptionAvailable())return
+  this.db.prepare('INSERT OR REPLACE INTO secret_key VALUES(1,?)').run(this.vault.encryptString(randomBytes(32).toString('base64')))
+ }
+ // Move numbers saved by an earlier version from the sign-in password to Windows encryption.
+ private strengthen(){
+  if(!this.vault?.isEncryptionAvailable()||this.db.prepare('SELECT 1 FROM secret_key').get())return
+  this.db.exec('SAVEPOINT strengthen')
+  try{
+   const ids=this.db.prepare('SELECT party FROM customer_secrets').all().map(r=>({party:Number(r.party),value:this.readId(Number(r.party))})),bank=this.readBank()
+   this.makeWindowsKey()
+   this.db.exec('DELETE FROM customer_secrets')
+   for(const x of ids)this.storeId(x.party,x.value)
+   if(bank)this.saveBank(bank)
+   this.db.exec('RELEASE strengthen')
+  }catch{this.db.exec('ROLLBACK TO strengthen; RELEASE strengthen')}
+ }
+ private passwordKey(key:Buffer,bank:boolean){
   return createHmac('sha256',key).update(bank?'ShopDesk/business-account/v1':'ShopDesk/customer-id/v1').digest()
  }
  readId(party:number){
@@ -231,6 +220,7 @@ export class Recovery{
  }
  saveBank(value:string,root=this.key){
   if(!value){this.db.exec('DELETE FROM business_secret');return}
+  try{this.windowsKey()?.fill(0)}catch{this.makeWindowsKey()}
   this.sealSecret('bank',accountNumber.parse(value),root)
  }
  private sealSecret(party:number|'bank',value:string,root=this.key){
@@ -245,6 +235,7 @@ export class Recovery{
   }finally{key.fill(0)}
  }
  rotateIds(password:string){
+  if(this.db.prepare('SELECT 1 FROM secret_key').get())return
   const rows=this.privateRows(),bank=this.readBank()
   if(!rows.length&&!bank)return
   const root=derive(password,this.identity())
@@ -262,9 +253,9 @@ export class Recovery{
  resume(key:string){
   const root=Buffer.from(key,'base64')
   if(root.length!==32)throw new Error('Invalid local key')
-  this.clear();this.key=root
+  this.clear();this.key=root;this.strengthen()
  }
- unlock(password:string){this.clear();this.key=derive(password,this.identity())}
+ unlock(password:string){this.clear();this.key=derive(password,this.identity());this.strengthen()}
  clear(){this.key?.fill(0);this.key=undefined;this.cancel()}
  cancel(){this.pending=undefined;this.pendingLock?.key.fill(0);this.pendingLock=undefined}
  // The key made from the backup password is kept under Windows encryption, so hourly copies need no prompt.
@@ -352,6 +343,53 @@ export class Recovery{
   this.last=now
   try{this.save('hourly')}catch(error){this.last=now-3300000;throw error}
  }
+ // The scheduled copy never makes the counter wait.
+ async dueInBackground(now=Date.now()){
+  if(!this.key||this.running||now-this.last<3600000)return false
+  this.last=now
+  try{await this.saveInBackground('hourly');return true}catch(error){this.last=now-3300000;throw error}
+ }
+ saveInBackground(kind:'manual'|'hourly'){
+  if(this.running)return this.running
+  if(!this.key)return Promise.reject(new Notice('Sign in first.'))
+  let job:CopyJob|undefined
+  const run=(async()=>{
+   let skipped=''
+   try{
+    job=this.job(kind);skipped=this.skipped
+    const name=await new Promise<string>((resolve,reject)=>{
+     const worker=new Worker(join(__dirname,'backupWorker.js'),{workerData:{path:this.path,job}})
+     let answered=false
+     worker.once('message',(m:{file?:string,notice?:string,name?:string,stack?:string,errcode?:number})=>{
+      answered=true
+      if(m.file)resolve(m.file)
+      else reject(m.notice?new Notice(m.notice):Object.assign(new Error('Backup worker failed'),{name:m.name,stack:m.stack,errcode:m.errcode}))
+     })
+     worker.once('error',reject)
+     worker.once('exit',()=>{if(!answered)reject(Error('Backup worker stopped'))})
+    })
+    if(this.db.isOpen)this.finished(kind,skipped)
+    return name
+   }catch(error){throw this.failed(kind,error)}
+   finally{job?.key.fill(0);this.running=undefined}
+  })()
+  this.running=run
+  return run
+ }
+ get busy(){return !!this.running}
+ private job(kind:CopyJob['kind']):CopyJob{
+  const lock=this.lock()
+  try{return {folder:this.folder,kind,...this.parts(),key:Buffer.from(lock?.key??this.key!),salt:lock?.salt}}
+  finally{lock?.key.fill(0)}
+ }
+ private finished(kind:CopyJob['kind'],skipped:string){
+  this.log(kind,skipped?'Verified · '+skipped:'Verified')
+  if(kind==='hourly')this.prune()
+ }
+ private failed(kind:string,error:unknown){
+  if(this.db.isOpen)this.log(kind,'Failed')
+  return error instanceof Notice?error:new Notice('Backup failed. Check available disk space and folder permissions.',{cause:error})
+ }
  private prune(){
   try{
    for(const file of expiredCopies(this.list()))rmSync(join(this.folder,file))
@@ -360,22 +398,14 @@ export class Recovery{
  }
  save(kind:'manual'|'hourly'|'safety'){
   if(!this.key)throw new Notice('Sign in first.')
-  let lock:Lock|undefined
+  let job:CopyJob|undefined
   try{
-   lock=this.lock()
-   integrity(this.db)
-   const s=this.snapshot(),key=lock?.key??this.key
-   mkdirSync(this.folder,{recursive:true})
-   const file=join(this.folder,Date.now()+'-'+kind+'-'+randomUUID()+'.shopdesk')
-   const bytes=seal(s,key,lock?.salt)
-   if(bytes.length>maxFile)throw new Notice('Backup failed. Records exceed the snapshot size limit. Close ShopDesk and copy its data folder to another drive.')
-   writeFileSync(file+'.partial',bytes,{flag:'wx',flush:true})
-   open(readFileSync(file+'.partial'),key)
-   renameSync(file+'.partial',file)
-   this.log(kind,this.skipped?'Verified · '+this.skipped+' unreadable drafts skipped':'Verified')
-   if(kind==='hourly')this.prune()
-  }catch(error){this.log(kind,'Failed');if(error instanceof Notice)throw error;throw new Notice('Backup failed. Check available disk space and folder permissions.',{cause:error})}
-  finally{lock?.key.fill(0)}
+   job=this.job(kind)
+   const skipped=this.skipped,name=writeVerifiedCopy(this.db,job)
+   this.finished(kind,skipped)
+   return name
+  }catch(error){throw this.failed(kind,error)}
+  finally{job?.key.fill(0)}
  }
  preview(file:string,password:string,fresh:boolean,external=false){
   this.cancel()
@@ -422,6 +452,11 @@ export class Recovery{
   const db=this.db
   try{
    db.exec('BEGIN IMMEDIATE')
+   // Bills printed after this backup was made keep their numbers, so remember how far each series had reached.
+   for(const row of db.prepare('SELECT start FROM years').all())
+    raiseFloors(db,Object.fromEntries(Object.entries(lastNumbers(db,Number(row.start))).map(([k,n])=>[row.start+'/'+k,n])))
+   importSettings(db,s.settings)
+   writeSetting(db,'numbering',{since:new Date().toISOString(),years:s.years})
    if(fresh){
     if(!newDigest||db.prepare('SELECT 1 FROM workspace').get())throw Error()
     db.prepare('INSERT INTO workspace VALUES(1,?,?,?)').run(s.shop,s.owner,newDigest)
@@ -448,6 +483,7 @@ export class Recovery{
    writeDetails(db,s.legacyProfile)
    if(s.book)restoreBook(db,s.book)
    db.exec('DELETE FROM business_secret')
+   if(this.vault?.isEncryptionAvailable()){try{this.windowsKey()?.fill(0)??this.makeWindowsKey()}catch{this.makeWindowsKey()}}
    if(s.customerIds?.length||s.bankAccount){
     const root=fresh?derive(newPassword!,s.identity):this.key
     try{if(s.bankAccount)this.saveBank(s.bankAccount,root);for(const row of s.customerIds||[])this.storeId(row.party,row.value,root)}

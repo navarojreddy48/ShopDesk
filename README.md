@@ -2,7 +2,7 @@
 
 ShopDesk is a Windows desktop billing application for agricultural retailers and wholesalers. A single owner can manage fertilizer, seed, pesticide and other product sales, receive purchases, track stock by batch, collect dues and review performance by financial year. Records are stored locally in SQLite.
 
-**Version 0.18.0 · Development preview through Phase 6.** Use a test workspace. Printed documents retain the test-copy warning. GST checks run offline and do not establish registration, certify tax treatment or submit returns.
+**Version 0.19.0.** Every document is marked as a test copy until the owner completes **Start official billing**, which records the accountant's approval. See the [release notes](docs/release-notes-0.19.0.md). GST checks run offline and do not establish registration, certify tax treatment or submit returns.
 
 [Quick start](#quick-start) · [Feature guide](#feature-guide) · [Keyboard shortcuts](#keyboard-shortcuts) · [Owner guide](docs/owner-guide.md) · [Backup and recovery](#backup-and-recovery)
 
@@ -12,7 +12,9 @@ ShopDesk is a Windows desktop billing application for agricultural retailers and
 2. The installer is not code-signed. Windows can show **Windows protected your PC**. Continue only with a file you built or received directly, through **More info → Run anyway**.
 3. Open ShopDesk from the desktop or Start menu. It uses the existing records in `%APPDATA%\shopdesk`.
 
-To update, run the newer installer over the installed version. To go back, run the earlier installer, provided the newer version has not changed the database format. Back up first in both cases. Uninstalling removes the program and keeps the records.
+To update, run the newer installer over the installed version. ShopDesk keeps a verified copy of the database before each version change, and refuses to change the database format without one. To go back, open **Backups → Go back to an earlier version**, then run the earlier installer. Entries made after the update are not in that copy.
+
+To sign the installer, set `CSC_LINK` to a code-signing certificate file and `CSC_KEY_PASSWORD` to its password before `npm run dist`. Never store either in the project. Uninstalling removes the program and keeps the records.
 
 To build the installer, run `npm ci` and `npm run dist`. The file is written to `release`, which Git ignores, and the packaged app is tested on a temporary workspace. Shop data is never added to it. An installed copy reads the optional product-to-HSN file from `%APPDATA%\shopdesk\hsn-catalogue.json`.
 
@@ -40,9 +42,11 @@ The first installation needs internet access. `npm start` builds and launches th
 ### Workspace, business and master records
 
 - Use **Year opening** from 1 April to carry products, parties, stock, dues, cash and bank into the selected year. Later March changes are posted with **Update opening**.
-- Switch financial years, use dashboard shortcuts and search modules with **Ctrl+K**. The app has one owner, manual sign-out and an optional startup password with a four-character minimum. There is no automatic idle lock.
+- Switch financial years, use dashboard shortcuts and search modules with **Ctrl+K**. The app has one owner, manual sign-out and an optional startup password with a four-character minimum. The screen locks after 10 minutes without use, and when Windows locks or sleeps. An unfinished bill stays open behind the lock. Change the time in **Safety & settings**.
+- Lock the books up to a date after your accountant finishes a period. Entries on a day whose cash was already counted ask for a reason.
+- Enter all customer and supplier dues in one table under **Opening balances** and compare the totals before saving.
 - Edit business details separately from the account, item, place, broker, technical and party-name directories. Maintain product codes, units, HSN, GST rates, purchase costs, retail and wholesale prices.
-- Manage customer and supplier contacts, villages, opening balances and ledger revisions. Search by name, code, village or phone. Phone numbers are optional. A matching phone can fill customer details, and confirming a sale can create a new customer. Optional full Aadhaar values are encrypted and excluded from invoices.
+- Manage customer and supplier contacts, villages, opening balances and ledger revisions. Search by name, code, village or phone. Phone numbers are optional. A matching phone can fill customer details, and confirming a sale can create a new customer. Only the last four Aadhaar digits can be recorded. Full numbers saved by earlier versions can be erased in **Safety & settings**.
 
 ### Sales and purchases
 
@@ -62,6 +66,7 @@ For example, type `FR/101` in **Invoice No** and press Enter to open a retail bi
 ### Inventory
 
 - Review batch movements, opening quantities, stock removals, minimum levels and low-stock alerts. Allow a sale before receipt when needed, then review and match the shortage to incoming stock.
+- Expired batches cannot be sold, even on a bill with an earlier date.
 - Check expired batches and the next 30, 31–60 and 61–90 days. Missing dates are counted separately.
 - Review dead stock over 30, 60 or 90 days and suggested reorder quantities based on demand, coverage and usable stock. Suggestions require review before ordering.
 - Count stock by batch and confirm differences as inventory movements. Blank counts skip a batch and zero clears the recorded quantity.
@@ -70,6 +75,7 @@ For example, type `FR/101` in **Invoice No** and press Enter to open a retail bi
 
 - Compare prior closing balances with current openings, record revisions, review customer and supplier ledgers, and track outstanding amounts by age and village.
 - Allocate collections to outstanding openings and eligible bills. Prepare editable WhatsApp reminders for manual sending and export party ledgers to PDF.
+- Correct a wrong voucher, collection or refund with **Reverse**. It posts a linked, equal opposite entry with a reason, and both stay in the books.
 - Maintain cash and bank openings, expenses, deposits, withdrawals, receipts, payments and supplier payment methods. Review daily cash by denomination and explain differences.
 - Reconcile bank, UPI and card activity against a statement. Closing and reconciliation reviews preserve the underlying transactions.
 
@@ -91,7 +97,9 @@ The dashboard shows sales, purchases, collections, receivables, payables, held b
 
 Under **Business → Invoice printing**, upload a PNG or JPEG logo, choose English or తెలుగు and set A4, A5 or 80 mm thermal paper. Sales invoices support a custom footer, print preview, PDF and Excel export. Telugu changes labels while preserving names as entered.
 
-An optional UPI ID enables a payment QR for the remaining invoice balance. Verify the recipient before sharing and reprint after a balance change. Payments require manual confirmation. The QR does not post a collection. Paper, language, logo and UPI settings stay on the device, keyed to the business name and GSTIN.
+An optional UPI ID enables a payment QR for the remaining invoice balance. Verify the recipient before sharing and reprint after a balance change. Payments require manual confirmation. The QR does not post a collection. Paper, language, logo, UPI and bank-detail settings are saved with the records and included in backups.
+
+Invoices show their title (Tax Invoice or Bill of Supply), state code, licence number, amount in words, an HSN tax summary on A4 and A5, and original, duplicate or triplicate copies. After official billing starts, a GST bill cannot be saved with a missing HSN or rate. **GST reports → HSN & rates** lists products for the accountant to check. ShopDesk never changes a rate.
 
 ### Legacy records
 
@@ -117,8 +125,10 @@ The active database is normally `%APPDATA%\shopdesk\workspace.sqlite`. The SQLit
 - Set a **backup password** in Backups. It needs at least 12 characters and is separate from the sign-in password, which can stay short. ShopDesk keeps the derived key under Windows encryption, so hourly copies need no prompt. Until it is set, copies open with the sign-in password.
 - Write the backup password down and keep it away from the PC. It cannot be recovered. Setting it can also protect the copies already in the backup folder. Copies on other drives keep their old password, so replace or destroy them.
 - Create and verify encrypted `.shopdesk` snapshots and keep a separate copy off the computer.
-- Versions before 0.18.0 cannot open copies made with a backup password. Version 0.18.0 opens both kinds.
-- The backup password does not protect the live database. Aadhaar and bank account numbers inside it are still encrypted with the sign-in password. Turn on BitLocker or Windows device encryption.
+- Choose a USB drive or other folder under **Copy outside this PC**. ShopDesk copies the newest encrypted backup there once a day while it is open, checks it and warns when a day is missed or the folder is on the same disk.
+- After restoring an older copy, confirm the last printed bill numbers in **Safety & settings**. Billing waits until this is done, so no number is issued twice.
+- Versions before 0.18.0 cannot open copies made with a backup password. Later versions open both kinds. Version 0.18.0 cannot open the 0.19.0 database, so use **Go back to an earlier version** first.
+- The backup password does not protect the live database. Bank account numbers, and any full Aadhaar numbers kept from earlier versions, are encrypted with a Windows key. Turn on BitLocker or Windows device encryption for everything else. ShopDesk warns when it is off.
 - Snapshots are compressed. Versions built before this change cannot open new snapshots, while this version opens both formats.
 - Hourly copies are kept in full for two days, then one per day for 90 days and one per month after that. Manual and safety copies are never removed automatically.
 - A draft saved under a different Windows profile cannot be decrypted. Backups skip it, and recovery history shows how many were skipped. Posted records are always included.
@@ -126,7 +136,7 @@ The active database is normally `%APPDATA%\shopdesk\workspace.sqlite`. The SQLit
 - Backups that contain a year opening cannot be restored by versions built before Year opening was added.
 - Unexpected failures are recorded in `%APPDATA%\shopdesk\errors.log` with the operation and code location, without form values.
 - Use **Check database** to review SQLite integrity, transaction reconstruction and movement links. Check the draft and held-bill counts before restoring.
-- Verify the shop, period and snapshot contents before replacement. Test recovery on an isolated installation. Keep legacy source files and device-specific print preferences separately.
+- Verify the shop, period and snapshot contents before replacement. Test recovery on an isolated installation. Keep legacy source files separately.
 - GitHub stores source code. Local databases, the shop product catalogue, raw legacy folders, exports, backups and installed dependencies are excluded from this checkout.
 
 See the [owner guide for Phases 1–6](docs/owner-guide.md) for recovery steps, pricing examples, stock calculations, reconciliation, reports and printing. [Earlier walkthroughs](docs/earlier-walkthroughs.md) preserve historical acceptance scenarios.
@@ -150,4 +160,4 @@ npm run smoke
 Remove-Item Env:SHOP_PRINT_TEST
 ```
 
-Phase 6 validation covered 106 automated cases, a React workflow and an isolated Electron printing run. Sample A4, A5 and thermal PDFs were rendered and their QR payloads decoded. Physical printer output and live UPI settlement remain unverified.
+`npm test` runs 159 automated cases and a React workflow. `npm run smoke` drives the real desktop app through sales, purchases, year opening, locking, off-PC copies, official invoices, PDF sizes and going back after an update. `npm run dist` builds the installer and tests the packaged app. Physical printer output, live UPI settlement and a clean PC remain unverified.

@@ -129,7 +129,7 @@ test('shortages carry only when confirmed and survive restore',t=>{
  let v=ok('openYear',s.form({shortages:true}))
  assert.equal(balance(v,1),-10);assert.equal(v.yearPlan.totals.shortages,1)
  restoreMatches(s)
- ok('year',{start:2026});ok('sale',sale({cash:'600',date:'2027-03-31',allowShortage:true,lines:[{lot:1,quantity:'5',rate:'120',discount:'0',gst:'5.00'}]}))
+ ok('year',{start:2026});no('sale',sale(),/last printed bill numbers/);ok('numbers',{period:2026,last:{}});ok('sale',sale({cash:'600',date:'2027-03-31',allowShortage:true,lines:[{lot:1,quantity:'5',rate:'120',discount:'0',gst:'5.00'}]}))
  ok('year',{start:2027});no('openYear',s.form(),/below zero/)
  v=ok('openYear',s.form({shortages:true}));assert.equal(balance(v,1),-15)
 })

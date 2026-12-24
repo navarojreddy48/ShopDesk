@@ -17,6 +17,7 @@ const shots=process.env.SHOP_SHOTS
 let app
 async function run(){
  app=await _electron.launch({args:['--user-data-dir='+home,'.'],timeout:30000})
+ await app.evaluate(({powerMonitor})=>{powerMonitor.getSystemIdleTime=()=>0})
  const p=await app.firstWindow(),errors=[];p.setDefaultTimeout(12000)
  p.on('console',m=>{if(m.type()==='error')errors.push(m.text())});p.on('pageerror',e=>errors.push(String(e)));p.on('dialog',d=>d.accept())
  const click=(name,exact=true)=>p.getByRole('button',{name,exact}).first().click()

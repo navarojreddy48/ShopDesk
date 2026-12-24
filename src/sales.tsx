@@ -8,61 +8,25 @@ import {useEntryDraft} from './drafts'
 import {PreviousBalance} from './previousBalance'
 import {supplierAccount} from '../shared/payables'
 import {EntryKeys} from './entryKeys'
-import {remainingLayers,allocate,printedBatch,noBatch,printedDetails} from '../shared/stockFlow'
+import {remainingLayers,allocate,printedBatch,noBatch} from '../shared/stockFlow'
 import {LocalCopy} from './localCopy'
 import {billNumber} from '../shared/billing'
-import {phoneKey,cleanId,validId} from '../shared/customer'
+import {phoneKey} from '../shared/customer'
 import {HistoryDesk} from './history'
 import {PriorReturns} from './priorReturns'
 import {yearName} from '../shared/yearOpening'
 import {emptyFilter} from '../shared/history'
-import {preferences} from './invoiceSettings'
-import {QRCodeSVG} from 'qrcode.react'
-import {paymentUri,issues} from '../shared/invoiceChecks'
-import {Output} from './output'
+import {Copy,Totals,series} from './invoiceCopy'
+import {states} from '../shared/states'
+import {Office} from './office'
 import {account} from '../shared/settlement'
 import {FollowUp,balanceText} from './settlement'
-import {useMemo,useRef,useState} from 'react'
+import {useContext,useMemo,useRef,useState} from 'react'
 import {Trash2,Search,Save} from 'lucide-react'
 import {localPlace,supplyIssue,calculate,rupees,seriesFor,type Draft,type Invoice} from '../shared/sales'
 import type {View,Command} from '../shared/types'
-const series={FR:'Fertilizer retail',FW:'Fertilizer wholesale',PR:'Pesticide retail',PW:'Pesticide wholesale',SR:'Seed retail',SW:'Seed wholesale',OR:'Other retail',OW:'Other wholesale'}
 type Props={initial?:string,returns?:boolean,v:View,busy:boolean,history:boolean,send:(c:Command,d?:unknown)=>Promise<boolean>}
 const fmt=rupees
-const teLabels:Record<string,string>={Gross:'మొత్తం',Hamali:'హమాలి',Freight:'రవాణా','Other charges':'ఇతర ఖర్చులు',Discount:'తగ్గింపు','Net before tax':'పన్ను ముందు విలువ','Round-off':'సవరణ',Total:'చెల్లించవలసిన మొత్తం',Cash:'నగదు',Card:'కార్డు','Due at sale':'అమ్మకం సమయంలో బాకీ',Paid:'చెల్లించారు',Unpaid:'బాకీ',Cancelled:'రద్దు',Returned:'వాపసు','Part returned':'పాక్షిక వాపసు'}
-function Totals({r,d,te=false}:{te?:boolean,r:Invoice['result'],d:Draft}){
- return <div className="invoiceTotals">{Object.entries({'Gross':r.gross,...(Number(d.hamali)?{'Hamali':Math.round(Number(d.hamali)*100)}:{}),...(Number(d.freight)?{'Freight':Math.round(Number(d.freight)*100)}:{}),...(Number(d.otherCharges)?{'Other charges':Math.round(Number(d.otherCharges)*100)}:{}),'Discount':-r.discount,'Net before tax':r.base,'CGST':r.cg,'SGST':r.sg,'IGST':r.ig,'Round-off':r.rounding,'Total':r.total,'Cash':r.cash,'UPI':r.upi,'Card':r.card,'Due at sale':r.due}).map(([k,v])=><div key={k} className={k==="Total"?"billGrand":v===0?"billZero":undefined}><span>{te?teLabels[k]||k:k}</span><b>{fmt(v||0)}</b></div>)}</div>
-}
-function Copy({s,status,autoPrint,net}:{s:Invoice,status:string,net:number,autoPrint?:boolean}){
- const [footer,change]=useState('')
- const [prefs]=useState(()=>preferences(s.shop,s.gstin))
- const [paper,setPaper]=useState(prefs.paper),[te,language]=useState(prefs.telugu)
- const d=s.draft,t=(en:string,tel:string)=>te?tel:en
- const qr=status==='Cancelled'||status==='Returned'?'':paymentUri(prefs.id,s.shop,net,s.number)
- const checks=issues(s)
- const heads=[t('Product / HSN / Batch','వస్తువు / HSN / బ్యాచ్'),t('Qty','పరిమాణం'),t('Rate','ధర'),t('Discount','తగ్గింపు'),t('Taxable','పన్ను విలువ'),d.tax==='Local'?'CGST / SGST':d.tax==='None'?'GST':'IGST',t('Amount','మొత్తం')]
- return <article className={'saleCopy billSheet '+(paper==='80'?'thermal':paper==='A5'?'halfSheet':'')} lang={te?'te':'en'}>
- <div className="row"><strong>TEST COPY · NOT FOR TAX USE</strong>
- <label className="outputTools">Language<select name="invoiceLanguage" value={te?'te':'en'} onChange={e=>language(e.target.value==='te')}><option value="en">English</option><option value="te">తెలుగు</option></select></label>
- <Output paper={paper} onPaper={setPaper} autoPrint={autoPrint} invoice title={s.number}/></div>
- {checks.length>0&&<p className="outputTools" role="status">GST review · {checks.join(' · ')}</p>}
- <div className="billBody">
- <header className="billBrand">{prefs.logo&&<img alt="" src={prefs.logo}/>}<div><h2>{s.shop}</h2><p>{s.address}</p>{s.gstin&&<p>GSTIN {s.gstin}</p>}</div>
- <div><h3>{t('Invoice','బిల్లు')} {s.number}</h3><p>{showDate(d.date)} · {te?teLabels[status]||status:status}</p></div></header>
- <p>{te?({F:'ఎరువులు',P:'పురుగుమందులు',S:'విత్తనాలు',O:'ఇతర'}[d.series[0]]||d.series)+' · '+(d.series.endsWith('W')?'టోకు':'చిల్లర'):series[d.series as keyof typeof series]} · {d.tax==='None'?t('Non-GST','GST లేదు'):d.tax==='Local'?'CGST + SGST':'IGST'} {d.tax!=='None'&&(d.inclusive?t('inclusive','సహా'):t('exclusive','అదనం'))}</p>
- <b className="identity">{t('Bill to','కొనుగోలుదారు')} · {s.customer}</b><p>{[s.customerAddress,s.customerGST&&'GSTIN '+s.customerGST,d.place&&t('Place of supply','సరఫరా స్థలం')+' '+d.place].filter(Boolean).join(' · ')}</p>
- <div className="saleScroll"><table><thead><tr>{heads.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>
- {d.lines.map((l,i)=>{const x=s.details[i],r=s.result.lines[i]
- const detail=printedDetails(x)
- return <tr key={i}><td><b>{x.name}</b><br/>{x.sku} {x.hsn&&' · HSN '+x.hsn}{detail&&' · '+(te?detail.replace('Mfg ','తయారీ ').replace('Exp ','గడువు '):detail)}</td>
- {[l.quantity+' '+x.unit,l.rate,fmt(r.cut+r.share),fmt(r.base),<span>{l.gst}%<br/>{d.tax==='Local'?fmt(r.cg)+' / '+fmt(r.sg):fmt(r.ig)}</span>,fmt(r.total)].map((value,j)=><td key={j} data-label={heads[j+1]}>{value}</td>)}</tr>})}
- </tbody></table></div><Totals te={te} d={d} r={s.result}/>
- <label className="outputTools">Optional printed footer<input name="receiptFooter" maxLength={140} value={footer} onChange={e=>change(e.target.value)}/></label>
- {footer&&<div className="customNote">{footer}</div>}
- <div className="billSign">{qr&&<><QRCodeSVG value={qr} level="M" marginSize={4} size={128}/><p>{t('Pay balance by UPI','UPI ద్వారా బాకీ చెల్లించండి')}<br/><b>{fmt(net)}</b><br/>{prefs.id}</p></>}
- <p>{t('Authorised signature','అధీకృత సంతకం')}</p></div>
- </div></article>
-}
 function blank(v:View):Draft{
  const period=v.profile!.active!,t=new Date()
  const today=[t.getFullYear(),String(t.getMonth()+1).padStart(2,'0'),String(t.getDate()).padStart(2,'0')].join('-')
@@ -77,6 +41,7 @@ export function SalesDesk(props:Props){
  useRecordScroll(!!chosen)
  if(!history&&v.originalError&&!v.profile?.billing)return <article>Legacy invoice numbers unavailable. Check the archive before posting a sale.</article>
  if(!v.profile!.active)return <article>Select a financial year under Business first.</article>
+ if(!history&&v.preferences?.numbers?.confirm)return <article><h3>Confirm bill numbers first</h3><p>A backup was restored. Enter the last printed bill numbers in Safety & settings, under Business Management, so no number is issued twice.</p></article>
  const one=v.sales!.find(s=>s.draft.request===chosen)
  if(one)return <><button className="secondary" onClick={()=>pick('')}>{history?'Back to invoices':'New sale'}</button><FollowUp {...props} s={one}><Copy key={one.number} net={account(one,v.settlements!).net} autoPrint={printing} s={one} status={account(one,v.settlements!).status}/></FollowUp></>
  const crossing=props.returns&&!!v.yearPlan?.revision&&!!window.priorEntries
@@ -105,7 +70,11 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
  const layers=remainingLayers(stock.moves,new Set(editing?.details.map(x=>x.movement)))
  const order=new Map<number,number>()
  layers.forEach((l,i)=>{if(!order.has(l.lot))order.set(l.lot,i)})
- const dated=(b:typeof lots[number])=>(!d.date||(!b.made||b.made<=d.date)&&(!b.expiry||b.expiry>=d.date))&&!/^\[(UNALLOCATED|CHECK)\]/.test(b.number)&&seriesFor(b.p.category)===d.series[0]&&!d.lines.some(l=>l.lot===b.id)
+ const official=useContext(Office).official
+ const now=new Date(),today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-')
+ // Expired goods cannot be sold today, even on a bill dated earlier. A batch already on the bill being edited stays.
+ const expired=(b:typeof lots[number])=>!!b.expiry&&b.expiry<today&&!editing?.draft.lines.some(l=>l.lot===b.id)
+ const dated=(b:typeof lots[number])=>!expired(b)&&(!d.date||(!b.made||b.made<=d.date)&&(!b.expiry||b.expiry>=d.date))&&!/^\[(UNALLOCATED|CHECK)\]/.test(b.number)&&seriesFor(b.p.category)===d.series[0]&&!d.lines.some(l=>l.lot===b.id)
  const usable=(b:typeof lots[number])=>dated(b)&&b.qty>0&&(itemStock.get(b.product)||0)>0
  const selectable=(b:typeof lots[number])=>usable(b)||!!d.allowShortage&&dated(b)
  const [product,pickProduct]=useState(0)
@@ -169,7 +138,7 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
   search('');closeItems();queueMicrotask(()=>input.current?.focus())
  }
  const buyer=v.book!.people.find(p=>p.id===editing?.draft.party)
- const [phone,setPhone]=useState(buyer?.phone||''),[personName,setName]=useState(buyer?.name||''),[village,setVillage]=useState(buyer?.village||''),[aadhaar,setId]=useState('')
+ const [phone,setPhone]=useState(buyer?.phone||''),[personName,setName]=useState(buyer?.name||''),[village,setVillage]=useState(buyer?.village||'')
  const [revealed,reveal]=useState<{party:number,value:string}>()
  const customers=v.book!.people.filter(p=>p.kind!=='Supplier')
  const selected=customers.find(p=>p.id===d.party)
@@ -190,7 +159,7 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
  const searchingName=searching&&!selected&&!review&&!!query
  const matches=query&&!selected?customers.filter(p=>[p.name,p.code,p.village].some(x=>x.toLowerCase().includes(query))):[]
  const closeMatches=()=>{showMatches(false);highlight(-1)}
- const resetPerson=()=>{setSeparate('');setName('');setVillage('');setId('');reveal(undefined);closeMatches()}
+ const resetPerson=()=>{setSeparate('');setName('');setVillage('');reveal(undefined);closeMatches()}
  function choose(id:number){
   resetPerson()
   setVillage(customers.find(x=>x.id===id)?.village||'')
@@ -206,14 +175,12 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
   setPhone(raw)
   update({party:found.length===1?found[0].id:null})
  }
- const needsCustomer=!selected&&!!(phone.trim()||personName.trim()||village.trim()||aadhaar)
+ const needsCustomer=!selected&&!!(phone.trim()||personName.trim()||village.trim())
  const [separate,setSeparate]=useState('')
  const ambiguous=creating&&!normalized&&matches.length>0&&separate!==query
  const issue=ambiguous?'Select a matching customer or choose Create separate customer.':needsCustomer&&!creating?(!normalized?(phone.trim()?'Enter a 10-digit mobile number or leave it blank.':'Enter the customer name or clear the customer fields.'):eligible.length?'Choose the customer who shares this phone.':'This number belongs to a supplier. Update its account type in Suppliers first.'):
-  creating&&!personName.trim()?'Enter the new customer’s name.':
-  aadhaar&&!validId(aadhaar)?'Enter all 12 Aadhaar digits, or leave the field blank.':
-  aadhaar&&tail&&!aadhaar.endsWith(tail)?'Check the saved last four Aadhaar digits.':''
- const sequence=1+v.sales!.reduce((n,s)=>s.draft.series===d.series?Math.max(n,s.seq):n,0)
+  creating&&!personName.trim()?'Enter the new customer’s name.':''
+ const sequence=1+Math.max(v.preferences?.numbers?.last[d.series]||0,v.sales!.reduce((n,s)=>s.draft.series===d.series?Math.max(n,s.seq):n,0))
  let r:Invoice['result']|undefined,problem=''
  const amounts={cash:d.cash,upi:d.upi,card:d.card,credit}
  const selectedMethods=keys.filter(k=>enabled[k])
@@ -276,14 +243,14 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
   reveal(undefined);openBill(matches[0]);window.scrollTo(0,0)
  }
  const draft=useEntryDraft(d.period+'/sale/'+(initial||'pos')+(editing?'/'+d.request+'/'+(editing.versions?.length||0):''),d.request,
-  {d,collection,q,product,codes,manual,pending,enabled,credit,balance,phone,personName,village,separate,hasId:!!aadhaar},s=>{
+  {d,collection,q,product,codes,manual,pending,enabled,credit,balance,phone,personName,village,separate},s=>{
    if(s.d.party&&!customers.some(c=>c.id===s.d.party))return false
    if(s.product&&!stock.products.some(p=>p.id===s.product))return false
    if([...s.d.lines,s.pending].some(l=>l&&!lots.some(b=>b.id===l.lot)))return false
    collect(s.collection);set(s.d);search(s.q);pickProduct(s.product);setCodes(s.codes);setManual(s.manual);stage(s.pending)
    enable(s.enabled);setCredit(s.credit);balanceWith(s.balance);setPhone(s.phone);setName(s.personName)
-   setVillage(s.village);setSeparate(s.separate);setId('');reveal(undefined);confirm(false);resetNo()
-   warn(s.hasId?'For privacy, re-enter the Aadhaar number before confirming.':'')
+   setVillage(s.village);setSeparate(s.separate);reveal(undefined);confirm(false);resetNo()
+   warn('')
    return true
   },false,fresh?{fresh,busy,label:s=>[s.personName||s.phone||'Walk-in',s.d.series,showDate(s.d.date),
    s.d.lines.length+' lines',lots.find(b=>b.id===s.d.lines[0]?.lot)?.p.name||s.q].filter(Boolean).join(' · ')}:undefined)
@@ -323,8 +290,7 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
   const parts=plan.parts.map(part=>({...part,invoice:v.sales?.find(s=>s.number===part.invoice)?.internalNumber||part.invoice}))
   if(await send('sale',{...d,...(collection?{collection:{method:collection.method,amount:received,parts}}:{}),cash:amounts.cash,upi:amounts.upi,card:amounts.card,...(editing?{revision:editing.versions?.length||0}:{}),invoiceHsn:Object.fromEntries(missing.map(p=>[p.id,codes[p.id]])),
     ...(creating?{newCustomer:{name:personName.trim(),phone:normalized,village:village.trim()}}:{}),
-    ...(selected&&selected.village!==village.trim()?{missingVillage:village.trim()}:{}),
-    ...(aadhaar?{customerIdNumber:aadhaar}:{})
+    ...(selected&&selected.village!==village.trim()?{missingVillage:village.trim()}:{})
   }))posted(d.request,shouldPrint)
   else confirm(false)
  }}>
@@ -357,7 +323,7 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
  <label>Price basis<input readOnly value="GST inclusive"/></label>
  {initial?<input type="hidden" name="series" value={d.series}/>:( <label>Invoice series<select name="series" value={d.series} disabled={!!d.lines.length} onChange={e=>{resetNo();stage(undefined);pickProduct(0);search('');update({series:e.target.value,hamali:'0',freight:'0',otherCharges:'0'})}}>{Object.entries(series).map(([k,v])=><option key={k} value={k}>{k} · {v}</option>)}</select></label>)}
   <label>Tax treatment<select name="tax" value={d.tax} onChange={e=>update({tax:e.target.value as Draft['tax'],place:e.target.value==='Local'?localPlace(gstin):''})}><option value="Local">CGST + SGST</option><option value="Interstate">IGST</option></select></label>
- <label>Place of supply<input name="place" aria-invalid={!!taxIssue} placeholder="State code and name" list="supplyStates" required value={d.place} onChange={e=>update({place:e.target.value})}/></label><datalist id="supplyStates"><option value="36 Telangana"/><option value="37 Andhra Pradesh"/></datalist>
+ <label>Place of supply<input name="place" aria-invalid={!!taxIssue} placeholder="State code and name" list="supplyStates" required value={d.place} onChange={e=>update({place:e.target.value})}/></label><datalist id="supplyStates">{Object.entries(states).sort(([a],[b])=>Number(b===gstin.slice(0,2))-Number(a===gstin.slice(0,2))||a.localeCompare(b)).map(([k,name])=><option key={k} value={k+' '+name}/>)}</datalist>
  </div><div className="saleOptions" ref={taxBox}>{taxIssue&&<p role="alert">{taxIssue}</p>}
  {d.tax==='Local'&&localPlace(gstin)&&d.place!==localPlace(gstin)&&<button type="button" className="secondary" onClick={()=>update({place:localPlace(gstin)})}>Use {localPlace(gstin)}</button>}</div></article>
  <article className="customerEntry"><div className="customerHead"><h3>Customer Details</h3>
@@ -384,11 +350,11 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
  <div role="status">{creating?'New customer':'No matching customer.'}</div>}</div>}
  </div>
  <label>Village<input name="customerVillage" autoComplete="off" maxLength={100} placeholder="Village or town" list="villages" value={village} onChange={e=>setVillage(e.target.value)}/><datalist id="villages">{Array.from(new Set(customers.map(c=>c.village.trim()).filter(Boolean))).sort().map(x=><option key={x} value={x}/>)}</datalist></label>
- <div><label>Aadhaar number<input name="customerAadhaar" inputMode="numeric" autoComplete="off" maxLength={14} readOnly={locked||review} placeholder={tail?'Ends in '+tail:'12 digits (optional)'} value={locked?(shown||'XXXX XXXX '+tail):review&&aadhaar?'XXXX XXXX '+aadhaar.slice(-4):aadhaar} onChange={e=>{const next=cleanId(e.target.value);if(/^\d{0,12}$/.test(next))setId(next)}}/></label>
- {locked&&!review&&<button className="secondary revealId" type="button" onClick={async()=>{
+ {locked&&<div><label>Aadhaar number<input name="customerAadhaar" readOnly value={shown||'XXXX XXXX '+(tail||'')}/></label>
+ {!review&&<button className="secondary revealId" type="button" onClick={async()=>{
   if(shown)return reveal(undefined)
   try{const party=d.party!,value=await window.customerId!(party);reveal({party,value})}catch{warn('Could not open the saved number.')}
- }}>{shown?'Hide':'Show'} Aadhaar</button>}</div></div>
+ }}>{shown?'Hide':'Show'} Aadhaar</button>}</div>}</div>
  {selected?<p className="customerStatus linkedCustomer"><span>Linked to {selected.name} · {selected.code}</span>{previousBalance!==undefined&&<PreviousBalance amount={previousBalance}/>}</p>:ambiguous?<p>Similar records found. Choose a match in Customer name or <button type="button" className="secondary" onClick={()=>setSeparate(query)}>Create separate customer</button></p>:creating?<p className="customerStatus">New customer · Saved automatically when you confirm the sale.</p>:
  eligible.length>1?<label>Shared phone · Choose customer<select name="sharedPhone" value="" onChange={e=>choose(+e.target.value)}><option value="">Choose an account</option>{eligible.map(p=><option value={p.id} key={p.id}>{p.name} · {p.village} · {p.code}</option>)}</select></label>:
  normalized?<p className="warn">{issue}</p>:<p>Search by phone, name, village or code. Leave blank for a walk-in sale.</p>}
@@ -446,7 +412,7 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
   setManual(!!e.target.value);stage(choice?{...preview(choice),...(pending?{quantity:pending.quantity,rate:pending.rate}:{})}:undefined)
  }}>
  <option value="" aria-label="Automatic allocation">{eligibleLots.length>1?'Automatic · oldest first':''}</option>
- {batches.map(b=><option key={b.id} value={b.id} disabled={!selectable(b)} aria-label={printedBatch(b.number)||'Unnumbered stock'}>{printedBatch(b.number)}</option>)}</select></label>
+ {batches.map(b=><option key={b.id} value={b.id} disabled={!selectable(b)} aria-label={(printedBatch(b.number)||'Unnumbered stock')+(expired(b)?' expired':'')}>{printedBatch(b.number)}{expired(b)?' · expired':''}</option>)}</select></label>
  <label>{staged&&staged.qty<0?'Shortage':'On hand'}<input name="saleOnHand" readOnly value={picked?((manual||eligibleLots.length<=1)&&staged?Math.abs(staged.qty):Math.max(0,availableUnits/1000))+' '+picked.unit:''}/></label>
  <label>Mfg<input name="saleMade" readOnly value={staged?.made?.split('-').reverse().join('-')||''}/></label>
  <label>Exp<input name="saleExpiry" readOnly value={staged?.expiry?.split('-').reverse().join('-')||''}/></label>
@@ -458,6 +424,7 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
 
  {picked&&pending&&estimate&&belowCost(costRate(picked),pending.quantity,pending.gst,estimate.base)&&<p className="billCaution" role="status">Below purchase cost · Check the selling rate before adding this item.</p>}
  {showProfit&&picked&&pending&&estimate&&<div className="profitPreview">Selected item · <Profit value={estimateProfit(pending,estimate.base,costRate(picked))}/></div>}
+ {picked&&batches.some(b=>b.qty>0&&expired(b))&&<p className="warn">Expired stock of this item cannot be sold. Return it to the supplier or write it off in Inventory.</p>}
  {picked&&!batches.some(selectable)&&<p>No eligible stock. Enable sale before stock receipt to continue.</p>}
  {picked&&!defaults(picked.id)?.gst&&<p role="alert">Enter the GST rate in Products before adding this item. Use 0 for a verified zero rate.</p>}
  {pending&&!(Number(pending.rate)>0)&&<p className="warn">This item has no positive selling rate. Enter the verified rate before adding it.</p>}
@@ -495,7 +462,7 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
  <div>Grand Total<strong>{fmt(r?.total||0)}</strong></div></div></article>}
  {(error||problem)&&<p role="alert">{error||problem}</p>}
  <div className="actions saleSave">{review&&<button type="button" className="secondary" onClick={()=>{confirm(false);setPrint(false);printNow.current=false}}>Edit sale</button>}<button data-submit disabled={busy||!r}><Save size={16}/>{editing?(review?'Confirm changes':'Review changes'):(review?(toPrint?'Confirm & print':'Confirm sale'):'Save Invoice')}</button></div>
- <small className="testHint">Test workspace · Confirming posts stock changes.</small>
+ <small className="testHint">{official?'':'Test workspace · '}Confirming posts stock changes.</small>
  </form>
 }
 

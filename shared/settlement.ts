@@ -1,6 +1,6 @@
 import type {Invoice} from './sales'
 export type Kind='Return'|'Cancel'|'Collect'|'Refund'
-export type EntryInput={invoice:string,request:string,revision:number,kind:Kind,date:string,note:string,method:string,amount:string,quantities:string[]}
+export type EntryInput={invoice:string,request:string,revision:number,kind:Kind,date:string,note:string,method:string,amount:string,quantities:string[],reverses?:string}
 export type CreditLine={index:number,units:number,base:number,cg:number,sg:number,ig:number}
 export type Entry={number:string,input:EntryInput,value:number,parts:CreditLine[],movements:number[],rounding:number}
 // Credit notes and refunds dated in the year after their invoice. Returned holds the units credited before that year.
@@ -48,6 +48,13 @@ export function plan(s:Invoice,events:Entry[],a:EntryInput,nextYear=false){
  if(a.kind==='Collect'||a.kind==='Refund'){
   if(!['Cash','UPI','Card','Bank'].includes(a.method)||a.quantities.length||!/^\d{1,12}(\.\d{1,2})?$/.test(a.amount))throw Error('Enter a valid payment method and amount.')
   const [whole,d='']=a.amount.split('.'),value=Number(whole+d.padEnd(2,'0'))
+  if(a.reverses){
+   const wrong=b.history.find(e=>e.number===a.reverses)
+   if(!wrong||after||fiscalYear(wrong.input.date)!==s.draft.period||wrong.input.reverses||!((wrong.input.kind==='Collect'&&a.kind==='Refund')||(wrong.input.kind==='Refund'&&a.kind==='Collect')))throw Error('Choose a payment or refund from this year to reverse.')
+   if(b.history.some(e=>e.input.reverses===a.reverses))throw Error('This entry has already been reversed.')
+   if(value!==wrong.value||a.method!==wrong.input.method)throw Error('The reversal must match the original amount and method.')
+   return {value,parts,rounding:0}
+  }
   if(!value||value>(after?b.late:a.kind==='Collect'?b.net:-b.net))throw Error('Amount exceeds the available balance or is zero.')
   return {value,parts,rounding:0}
  }

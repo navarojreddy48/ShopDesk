@@ -5,6 +5,8 @@ let app
 async function launch(){
  app=await _electron.launch({args:['--user-data-dir='+tmp,'.'],timeout:60000})
  assert.equal(path.resolve(await app.evaluate(({app})=>app.getPath('userData'))),path.resolve(tmp))
+ // Scripted clicks do not count as Windows activity, so the idle lock would start on an unattended PC.
+ await app.evaluate(({powerMonitor})=>{powerMonitor.getSystemIdleTime=()=>0})
  const p=await app.firstWindow({timeout:10000});p.setDefaultTimeout(15000)
  p.on('pageerror',e=>console.log(e.message))
  return p
@@ -372,10 +374,9 @@ async function check(){
  await fill('customerPhone','9000000123')
  await fill('customerName','Sample Customer')
  await fill('customerVillage','Sample Village')
- await fill('customerAadhaar','234567890123')
  await fill('saleItem','Sample se');await p.locator('#stockResults [role=option]').first().click()
  await click('+ Add Item');await click('Save Invoice')
- assert.equal(await p.locator('[name=customerAadhaar]').inputValue(),'XXXX XXXX 0123')
+ assert.equal(await p.locator('[name=customerAadhaar]').count(),0)
  await click('Confirm sale')
  await see('TEST COPY · NOT FOR TAX USE')
  await click('Back to dashboard')
@@ -390,12 +391,9 @@ async function check(){
   await fill('customerPhone','+91 90000 00123')
   assert.equal(await p.locator('[name=customerName]').inputValue(),'Sample Customer')
   assert.equal(await p.locator('[name=customerVillage]').inputValue(),'Sample Village')
-  assert.equal(await p.locator('[name=customerAadhaar]').inputValue(),'XXXX XXXX 0123')
   if(process.env.SHOP_SAMPLES&&route==='Fertilizer Sale Retail')await p.locator('.customerEntry').screenshot({path:path.join(process.env.SHOP_SAMPLES,'customer-lookup.png')})
-  await click('Show Aadhaar');await click('Hide Aadhaar')
   await fill('customerPhone','9000000456')
   assert.equal(await p.locator('[name=customerName]').inputValue(),'')
-  assert.equal(await p.locator('[name=customerAadhaar]').inputValue(),'')
   await click('Back to dashboard')
  }
  console.log('PASS automatic customer creation and lookup across six sales series')

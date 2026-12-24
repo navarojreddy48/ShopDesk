@@ -1,13 +1,13 @@
 {
  "name": "shopdesk",
- "version": "0.18.0",
+ "version": "0.19.0",
  "private": true,
  "main": "build/desktop/main.js",
  "scripts": {
   "build": "tsc && rsbuild build",
   "start": "npm run build && electron .",
-  "test": "npm run build && node --test tests/backupLock.cjs tests/yearOpening.cjs tests/hardening.cjs tests/entryChecks.cjs tests/ageing.cjs tests/hsn.cjs tests/core.cjs tests/recovery.cjs tests/inventory.cjs tests/parties.cjs tests/purchases.cjs tests/sales.cjs tests/settlement.cjs tests/reports.cjs tests/cash.cjs tests/tax.cjs tests/history.cjs tests/master.cjs tests/migration.cjs tests/legacy.cjs && node tests/ui.cjs",
-  "smoke": "node tests/smoke.cjs && node tests/year-smoke.cjs",
+  "test": "npm run build && node --test tests/abuse.cjs tests/controls.cjs tests/backupLock.cjs tests/yearOpening.cjs tests/hardening.cjs tests/entryChecks.cjs tests/ageing.cjs tests/hsn.cjs tests/core.cjs tests/recovery.cjs tests/inventory.cjs tests/parties.cjs tests/purchases.cjs tests/sales.cjs tests/settlement.cjs tests/reports.cjs tests/cash.cjs tests/tax.cjs tests/history.cjs tests/master.cjs tests/migration.cjs tests/legacy.cjs && node tests/ui.cjs",
+  "smoke": "node tests/smoke.cjs && node tests/year-smoke.cjs && node tests/controls-smoke.cjs",
   "dist": "npm run build && electron-builder --win nsis --x64 --publish never && node tests/packaged.cjs"
  },
  "dependencies": {
@@ -27,9 +27,9 @@
   "@types/react-dom": "19.3.0",
   "class-variance-authority": "0.7.1",
   "clsx": "2.1.1",
-  "electron": "45.7.0",
+  "electron": "45.8.2",
   "electron-builder": "26.18.0",
-  "jsdom": "26.1.0",
+  "jsdom": "31.3.0",
   "lucide-react": "1.90.0",
   "pdfjs-dist": "^6.5.438",
   "playwright-core": "1.66.0",
@@ -42,5 +42,14 @@
   "typescript": "5.9.3"
  },
  "description": "Desktop billing for agricultural shops",
- "author": "ShopDesk"
+ "author": "ShopDesk",
+ "overrides": {
+  "exceljs": {
+   "unzipper": "^0.12.5",
+   "uuid": "^11.1.1"
+  },
+  "minimatch": "^11.0.22",
+  "semver": "^7.8.6",
+  "tar": "^8.2.0"
+ }
 }

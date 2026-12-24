@@ -2,6 +2,7 @@ import {showTime} from '../shared/dates'
 import {useState} from 'react'
 import {backupPasswordProblem,suggestBackupPassword} from '../shared/backupPassword'
 import type {View,Command} from '../shared/types'
+import {OffsiteCopies,EarlierVersion} from './backupSafety'
 type Props={v:View,busy:boolean,send:(cmd:Command,data?:unknown)=>Promise<boolean>}
 const stamp=(iso:string|number)=>showTime(iso)
 export function BackupNotice({v,go}:{v:View,go:(tab:string)=>void}){
@@ -9,6 +10,17 @@ export function BackupNotice({v,go}:{v:View,go:(tab:string)=>void}){
  if(!state||state==='ready')return null
  return <div className="warn yearNotice"><span>{state==='broken'?'Backups are paused. This Windows account cannot unlock the backup password.':'Your backups open with your sign-in password. If a copy is lost or stolen, a short password can be guessed.'}</span>
  <button onClick={()=>go('Backups')}>{state==='broken'?'Set it again':'Set backup password'}</button></div>
+}
+// Only problems the owner can act on are shown, most urgent first.
+export function SafetyNotice({v,go}:{v:View,go:(tab:string)=>void}){
+ const p=v.preferences,x=p?.offsite,out:[string,string,string][]=[]
+ if(p?.numbers?.confirm)out.push(['A backup was restored. Confirm the last printed bill numbers before billing.','Confirm numbers','Safety & settings'])
+ if(v.backupLock?.state==='ready'){
+  if(!x)out.push(['All backups are on this PC. A disk failure or theft would lose them with your records.','Choose a USB drive','Backups'])
+  else if(x.failed||x.missed)out.push([(x.failed||'The daily off-PC copy was missed.')+' Connect the backup drive.','Open Backups','Backups'])
+ }
+ if(p?.encryption==='off')out.push(['Disk encryption is off, so a stolen PC would expose your records.','See what to do','Safety & settings'])
+ return <>{out.map(([text,label,tab])=><div className="warn yearNotice" key={text}><span>{text}</span><button onClick={()=>go(tab)}>{label}</button></div>)}</>
 }
 function BackupPassword({v,busy,send}:Props){
  const [value,set]=useState(''),[again,repeat]=useState(''),[shown,show]=useState(false),[problem,warn]=useState('')
@@ -54,10 +66,11 @@ export function RecoveryPanel({v,busy,send}:Props){
  return <div className="recovery">
  {!v.first&&<><article><small>Current System Status</small><h3>{files.length?'Latest copy · '+stamp(Number(files[0].slice(0,13))):'Create your first backup'}</h3>
  {v.profile?.log.find(x=>['hourly','manual','safety'].includes(x.kind))?.result==='Failed'&&<p role="alert">Last backup failed. Check disk space and Windows access, then back up again.</p>}
- <p>Encrypted snapshots run hourly while signed in. Older hourly copies are thinned to one a day after two days and one a month after 90 days. Manual and safety copies are kept. Copy a verified file to another drive for protection against disk failure.</p>
+ <p>Encrypted snapshots run hourly while signed in. Older hourly copies are thinned to one a day after two days and one a month after 90 days. Manual and safety copies are kept.</p>
  <p>Check database verifies saved transactions and their stock links without changing your bills.</p>
  <div className="actions"><button disabled={busy} onClick={()=>send('backup')}>Back up now</button><button className="secondary" onClick={()=>send('folder')}>Open folder</button><button className="secondary" onClick={()=>send('check')}>Check database</button></div></article></>}
  {!v.first&&v.backupLock&&<BackupPassword v={v} busy={busy} send={send}/>}
+ {!v.first&&v.preferences&&<OffsiteCopies v={v} busy={busy} send={send}/>}
  {v.verification&&<article role="status"><h3>Transaction checks passed</h3><p>{v.verification}</p><p>Replayed in a separate temporary database. Archive-only documents excluded.</p></article>}
  <article><h3>Verify a backup</h3><p>Use your backup password. Copies made before you set one need the sign-in password from their date. Verification only opens a preview.</p>
  <form onSubmit={e=>{e.preventDefault();const password=new FormData(e.currentTarget).get('secret');send(pick==='external'?'external':'preview',{file:pick,password})}}>
@@ -67,6 +80,7 @@ export function RecoveryPanel({v,busy,send}:Props){
  {v.first&&<button className="secondary" type="button" onClick={()=>show(false)}>Cancel</button>}</div></form></article>
  {!v.first&&<article><div className="row"><h3>Recovery history</h3><button className="secondary" onClick={()=>send('status')}>Refresh</button></div>
  {v.profile?.log.map((r,i)=><div className="row" key={i}><span>{stamp(r.created)}</span><span>{r.kind}</span><strong>{r.result}</strong></div>)}</article>}
+ {!v.first&&<EarlierVersion v={v} busy={busy} send={send}/>}
  </div>
 }
 import {InvoiceSettings} from './invoiceSettings'
@@ -111,7 +125,7 @@ export function Business({v,busy,send}:Props){
  </div><p>Leave the account number blank to keep it unchanged. A replacement is encrypted and shown by its last four digits.</p></article>
  <div className="actions"><button disabled={busy}>Save business details</button><button type="reset" className="secondary">Reset changes</button></div>
  </fieldset></form>
- <InvoiceSettings key={v.shop+p.gstin} shop={v.shop||''} gst={p.gstin}/>
+ <InvoiceSettings v={v} busy={busy} send={send}/>
  <article><h3>Legacy inventory check</h3><p>Choose one extracted year folder. This replaces the previous scan summary only. No invoices or customer records are imported.</p>
  <p>{p.stats.files} DBFs · {p.stats.records} active rows · {p.stats.deleted} deleted markers</p>
  <button disabled={busy} onClick={()=>send('scan')}>Inspect year folder</button></article></>

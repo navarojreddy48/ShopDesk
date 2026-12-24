@@ -2,12 +2,15 @@ import {collectionPlan} from '../shared/collection'
 import type {View} from '../shared/types'
 import {writeEvent} from './settlement'
 import {postCash,cashEntries} from './cash'
+import {partyChange} from '../shared/cash'
+import {lastNumber} from './settings'
+import {profile} from './profile'
+import {validGST} from '../shared/invoiceChecks'
+import {showDate} from '../shared/dates'
 import {printedBatch,noBatch} from '../shared/stockFlow'
-import {phoneKey,validId} from '../shared/customer'
-import {saveDetail} from './master'
+import {phoneKey} from '../shared/customer'
 import {inYear} from './yearFilter'
 import {writeBook} from './parties'
-import type {Recovery} from './recovery'
 import {DatabaseSync} from 'node:sqlite'
 import {randomUUID} from 'node:crypto'
 import {z} from 'zod'
@@ -21,7 +24,7 @@ const draft=z.strictObject({hamali:decimal.optional(),freight:decimal.optional()
 const text=z.string().max(600)
 const n=z.number().int()
 const result=z.strictObject({lines:z.array(z.strictObject({gross:n,cut:n,share:n,base:n,cg:n,sg:n,ig:n,total:n})),gross:n,discount:n,base:n,cg:n,sg:n,ig:n,before:n,rounding:n,total:n,cash:n,upi:n,card:n,due:n})
-export const salesSchema=z.array(z.strictObject({versions:z.array(z.string()).optional(),number:text,seq:id,draft,shop:text,address:text,gstin:text,customer:text,customerAddress:text,customerGST:text,details:z.array(z.strictObject({costRate:z.string().regex(/^\d{1,12}(\.\d{1,6})?$/).optional(),sku:text,name:text,batch:text,made:text.optional(),expiry:text,unit:text,hsn:text,movement:id})),result}))
+export const salesSchema=z.array(z.strictObject({official:z.literal(true).optional(),licence:z.string().max(120).optional(),versions:z.array(z.string()).optional(),number:text,seq:id,draft,shop:text,address:text,gstin:text,customer:text,customerAddress:text,customerGST:text,details:z.array(z.strictObject({costRate:z.string().regex(/^\d{1,12}(\.\d{1,6})?$/).optional(),sku:text,name:text,batch:text,made:text.optional(),expiry:text,unit:text,hsn:text,movement:id})),result}))
 export function migrateSales(db:DatabaseSync){
  db.exec('BEGIN IMMEDIATE')
  try{db.exec(`
@@ -54,11 +57,10 @@ const entry=draft.extend({
  revision:z.number().int().nonnegative().optional(),
  invoiceHsn:z.record(z.string(),z.string().regex(/^[0-9]{4}([0-9]{2}){0,2}$/)).optional(),
  newCustomer:z.strictObject({name:z.string().trim().min(1).max(120),phone:z.union([z.literal(""),z.string().max(24).transform(phoneKey).refine(Boolean)]).default(""),village:z.string().trim().max(100)}).optional(),
- customerIdNumber:z.string().refine(validId).optional(),
  missingVillage:z.string().trim().max(100).optional()
 })
-export function postSale(db:DatabaseSync,input:unknown,recovery:Recovery,view:()=>View){
- const {collection,revision,invoiceHsn,newCustomer,customerIdNumber,missingVillage,...d}=entry.parse(input)
+export function postSale(db:DatabaseSync,input:unknown,view:()=>View,now=new Date(),official=false){
+ const {collection,revision,invoiceHsn,newCustomer,missingVillage,...d}=entry.parse(input)
  for(const line of d.lines)if(line.lot<0){
   if(!d.allowShortage)throw new Notice('Enable sale before receipt first.')
   const product=-line.lot
@@ -85,7 +87,7 @@ export function postSale(db:DatabaseSync,input:unknown,recovery:Recovery,view:()
    if(!person||person.name!==newCustomer.name||person.phone!==newCustomer.phone||person.village!==newCustomer.village)throw new Notice('This sale request has already been used.')
    d.party=Number(person.id)
   }
-  if(isDeepStrictEqual(JSON.parse(String(prior.snapshot)).draft,d)&&(!customerIdNumber||d.party&&recovery.readId(d.party)===customerIdNumber))return ''
+  if(isDeepStrictEqual(JSON.parse(String(prior.snapshot)).draft,d))return ''
   throw new Notice('This sale request has already been used.')
  }
  if(d.tax==='None'||!d.inclusive)throw new Notice('Use GST-inclusive rates and choose local or interstate GST.')
@@ -100,15 +102,6 @@ export function postSale(db:DatabaseSync,input:unknown,recovery:Recovery,view:()
  if(missingVillage!==undefined&&d.party)db.prepare("UPDATE parties SET village=? WHERE id=?").run(missingVillage,d.party)
  const buyer=d.party?db.prepare("SELECT * FROM parties WHERE id=? AND kind<>'Supplier'").get(d.party):undefined
  if(d.party&&!buyer)throw new Notice('Select a customer or farmer.')
- if(customerIdNumber){
-  if(!buyer||!d.party)throw new Notice('Select a customer first.')
-  const row=db.prepare("SELECT snapshot FROM master_details WHERE kind='party' AND id=?").get(d.party)
-  const data=row?JSON.parse(String(row.snapshot)).data:{}
-  if(data.aadhaarTail&&data.aadhaarTail!==customerIdNumber.slice(-4))throw new Notice('Aadhaar does not match the saved last four digits.')
-  if(recovery.readId(d.party))throw new Notice('This customer already has a saved Aadhaar number.')
-  recovery.storeId(d.party,customerIdNumber)
-  saveDetail(db,{kind:'party',id:d.party,data:{...data,aadhaarTail:customerIdNumber.slice(-4)}})
- }
  let result:ReturnType<typeof calculate>
  try{result=calculate(d)}catch(e){throw new Notice((e as Error).message)}
  if(result.due<0)throw new Notice('Received payments exceed the invoice total.')
@@ -128,7 +121,7 @@ export function postSale(db:DatabaseSync,input:unknown,recovery:Recovery,view:()
   const opening=db.prepare('SELECT side,amount FROM openings WHERE party=? AND period=? ORDER BY revision DESC LIMIT 1').get(buyer.id,d.period)
   const owed=db.prepare('SELECT due FROM sales WHERE party=? AND period=?').all(buyer.id,d.period).reduce((a,r)=>a+BigInt(Number(r.due)),0n)
   const start=opening?BigInt(Number(opening.amount))*(opening.side==='Debit'?1n:-1n):0n
-  const openingPaid=cashEntries(db).reduce((n,c)=>c.customer===d.party?n+BigInt(c.amount):n,0n)
+  const openingPaid=cashEntries(db).reduce((n,c)=>c.customer===d.party?n-partyChange(c)!.change:n,0n)
   const credited=lateReturns(db,d.period),mine=new Set(credited.sales.filter(x=>x.sale.draft.party===d.party).map(x=>x.sale.number))
   const lateCredit=credited.entries.reduce((n,e)=>mine.has(e.input.invoice)?n+BigInt(e.value)*(e.input.kind==='Refund'?-1n:1n):n,0n)
   if(owed+start-openingPaid-lateCredit+BigInt(result.due)>BigInt(Number(buyer.credit)))throw new Notice('Credit limit exceeded. Record more payment or review the customer limit.')
@@ -139,7 +132,9 @@ export function postSale(db:DatabaseSync,input:unknown,recovery:Recovery,view:()
   if(issue)throw new Notice(issue)
  }
  if(new Set(d.lines.map(l=>l.lot)).size!==d.lines.length)throw new Notice('Combine repeated batches into one line.')
- const seq=previous?.seq??Number(db.prepare('SELECT COALESCE(MAX(seq),0)+1 AS n FROM sales WHERE period=? AND series=?').get(d.period,d.series)!.n)
+ const today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-')
+ if(official&&!validGST(String(p.gstin)))throw new Notice('Check the business GSTIN before official billing.')
+ const seq=previous?.seq??lastNumber(db,d.period+'/'+d.series)+1
  const number=serial(d,seq)
  const prices=new Map<number,number>()
  const wholesale=d.series.endsWith('W')
@@ -147,6 +142,8 @@ export function postSale(db:DatabaseSync,input:unknown,recovery:Recovery,view:()
   const row=db.prepare('SELECT p.*,l.number,l.expiry,l.made FROM lots l JOIN products p ON p.id=l.product WHERE l.id=?').get(l.lot)
   if(row&&/^\[(UNALLOCATED|CHECK)\]/.test(String(row.number)))throw new Notice('Review this balance before selling.')
   if(!row||seriesFor(String(row.category))!==d.series[0])throw new Notice('All products must match the invoice category.')
+  // Expired today means it cannot leave the shop today, even on a backdated bill. Corrections keep lines already sold.
+  if(row.expiry&&String(row.expiry)<today&&!previous?.draft.lines.some(x=>x.lot===l.lot))throw new Notice(row.name+' batch '+printedBatch(String(row.number))+' expired on '+showDate(String(row.expiry))+'. Expired stock cannot be sold.')
   if(row.expiry&&String(row.expiry)<d.date||row.made&&String(row.made)>d.date)throw new Notice('Batch outside its usable dates.')
   const saved=db.prepare("SELECT json_extract(snapshot,'$.data.gst') AS gst FROM master_details WHERE kind='product' AND id=?").get(row.id)?.gst
   if(!saved||Number(saved)!==Number(l.gst))throw new Notice('GST must match the current product rate. Check Products and select the item again.')
@@ -156,6 +153,7 @@ export function postSale(db:DatabaseSync,input:unknown,recovery:Recovery,view:()
   if(!priorLine||Number(priorLine.rate)!==Number(l.rate))prices.set(Number(row.id),price)
   const hsn=row.hsn||invoiceHsn?.[String(row.id)]
   if(!hsn)throw new Notice('Add HSN to each taxable product first.')
+  if(official&&!/^[0-9]{4}([0-9]{2}){0,2}$/.test(String(hsn)))throw new Notice('Check the HSN of '+row.name+'. Official bills need 4, 6 or 8 digits.')
   const total=db.prepare("SELECT coalesce(sum(CASE WHEN m.kind='Decrease' THEN -m.quantity ELSE m.quantity END),0) AS qty FROM moves m JOIN lots l ON l.id=m.lot WHERE l.product=? AND m.period=?").get(row.id,d.period)!
   if(!d.allowShortage&&Math.round(Number(l.quantity)*1000)>Number(total.qty))throw new Notice('Quantity exceeds the product balance across batches. Check imported differences.')
   const request=randomUUID()
@@ -181,6 +179,7 @@ export function postSale(db:DatabaseSync,input:unknown,recovery:Recovery,view:()
   }else db.prepare('UPDATE products SET sell=? WHERE id=? AND sell<>?').run(price,product,price)
  }
  const versions=previous?[...(previous.versions||[]),JSON.stringify({...previous,versions:undefined})]:undefined
- insert(db,{versions,number,seq,draft:d,shop:String(w.shop),address:String(p.address),gstin:String(p.gstin),customer:String(buyer?.name??'Walk-in'),customerAddress:buyer?[buyer.address,buyer.village,buyer.mandal].filter(Boolean).join(', '):'',customerGST:String(buyer?.gstin||''),details,result})
+ const permits=profile(db).legacyProfile,licence=permits?({FR:permits.fertilizer,FW:permits.wholesale,PR:permits.pesticide,PW:permits.pesticide,SR:permits.seed,SW:permits.seed} as Record<string,string>)[d.series]||'':''
+ insert(db,{versions,...((previous?previous.official:official)?{official:true}:{}),...(licence?{licence}:{}),number,seq,draft:d,shop:String(w.shop),address:String(p.address),gstin:String(p.gstin),customer:String(buyer?.name??'Walk-in'),customerAddress:buyer?[buyer.address,buyer.village,buyer.mandal].filter(Boolean).join(', '):'',customerGST:String(buyer?.gstin||''),details,result})
  return (previous?'Updated sale ':'Posted sale ')+number+(collection?' · Collected '+(collection.amount/100).toFixed(2)+' via '+collection.method:'')
 }

@@ -7,8 +7,9 @@ import {account,plan,fiscalYear,type Entry,type Late} from '../shared/settlement
 import {supplierAccount} from '../shared/payables'
 import type {View} from '../shared/types'
 import {Notice,writeStock} from './inventory'
+import {lastNumber} from './settings'
 const input=z.strictObject({invoice:z.string().max(16),request:z.string().uuid(),revision:z.number().int().nonnegative(),
- kind:z.enum(['Return','Cancel','Collect','Refund']),date:z.iso.date(),note:z.string().trim().min(1).max(160),method:z.string().max(12),amount:z.string().max(15),quantities:z.array(z.string().max(14)).max(100)})
+ kind:z.enum(['Return','Cancel','Collect','Refund']),date:z.iso.date(),note:z.string().trim().min(1).max(160),method:z.string().max(12),amount:z.string().max(15),quantities:z.array(z.string().max(14)).max(100),reverses:z.string().max(16).optional()})
 const n=z.number().int().nonnegative()
 export const eventSchema=z.array(z.strictObject({number:z.string().max(16),input,value:n,rounding:z.number().int(),movements:z.array(n),parts:z.array(z.strictObject({index:n,units:n,base:n,cg:n,sg:n,ig:n}))}))
 export function migrateEvents(db:DatabaseSync){
@@ -54,7 +55,9 @@ function post(db:DatabaseSync,raw:unknown,restored?:Entry,view?:()=>View){
  if(!restored&&late&&a.kind==='Refund'&&s.draft.party&&supplierAccount(view!(),s.draft.party).due<BigInt(calc.value))
   throw new Notice('This return reduced the customer’s balance. Refund only what the shop still owes them.')
  const prefix=({Cancel:'VD',Return:'CN',Collect:'RC',Refund:'RF'})[a.kind]+'/'+(late?period:s.draft.period)+'/'
- const seq=Number(db.prepare('SELECT count(*) n FROM sale_events WHERE number LIKE ?').get(prefix+'%')!.n)+1
+ // A restored entry keeps its printed number. Gaps are normal after an older backup was restored.
+ const seq=restored&&restored.number.startsWith(prefix)?Number(restored.number.slice(prefix.length)):lastNumber(db,prefix.slice(3,8)+prefix.slice(0,2))+1
+ if(!Number.isSafeInteger(seq)||seq<1)throw new Notice('Invalid entry number.')
  const number=prefix+String(seq).padStart(6,'0')
  if(number.length>16)throw new Notice('Series exhausted.')
  const movements=calc.parts.map((p,i)=>{

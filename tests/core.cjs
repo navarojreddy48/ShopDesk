@@ -14,7 +14,7 @@ test('one owner, no staff commands or lock settings',t=>{
  const run=start(t)
  for(const cmd of ['create','toggle','setup','activity'])assert.ok(run(cmd,owner).error)
  assert.ok(run('settings',{shop:'New',minutes:1}).error)
- assert.deepEqual(Object.keys(run('status').view).sort(),['automatic','backupLock','backups','book','cash','copies','events','first','inventory','masters','me','priorClosing','profile','protectedIds','purchases','sales','settlements','shop','tax'])
+ assert.deepEqual(Object.keys(run('status').view).sort(),['automatic','backupLock','backups','book','cash','copies','events','first','inventory','masters','me','preferences','priorClosing','profile','protectedIds','purchases','sales','settlements','shop','tax'])
 })
 test('session survives inactivity until sign out',t=>{
  const run=start(t)

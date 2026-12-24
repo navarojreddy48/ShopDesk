@@ -1,5 +1,6 @@
 import {billPaid} from './payables'
 import type {View} from './types'
+import {partyChange} from './cash'
 import {units,followUps,saleIndex,returnedEarlier} from './settlement'
 
 function row(){
@@ -28,9 +29,12 @@ export function report(v:View,monthly:boolean){
   })
   if(s.draft.party)accounts.get(s.draft.party)!.sales+=BigInt(x.due)
  }
- for(const c of v.cash||[])if(c.customer){
-  accounts.get(c.customer)!.sales-=BigInt(c.amount)
-  post(c.date,r=>{r.received+=BigInt(c.amount)})
+ for(const c of v.cash||[]){
+  const moved=partyChange(c)
+  if(!moved)continue
+  if(c.supplier)accounts.get(moved.party)!.purchases-=moved.change
+  else accounts.get(moved.party)!.sales+=moved.change
+  post(c.date,r=>{if(c.supplier)r.paid+=moved.change;else r.received-=moved.change})
  }
  let walkIn=0n
  for(const e of followUps(v)){

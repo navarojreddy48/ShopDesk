@@ -33,7 +33,7 @@ function Book({v,year,busy,send}:{v:View,year:number,busy:boolean,send:(cmd:Comm
  const manual=['Expense','Other receipt','Other payment','Deposit','Withdrawal','Opening','Count']
  const history=v.cash!.filter(a=>a.kind==='Opening'||a.kind==='Supplier method'||(a.date===date&&a.kind==='Count'))
  const tabs=<div className="actions tabs" role="group" aria-label="Cash book section">{['Day book','New voucher','Vouchers','Expenses','Party ledger','Balance ageing','Village collections','Daily closing','Bank reconciliation'].map(t=><button key={t} aria-pressed={tab===t} disabled={!!draft} className={tab===t?'':'secondary'} onClick={()=>set(t)}>{t}</button>)}</div>
- if(tab==='Vouchers')return <>{tabs}<VoucherList v={v}/></>
+ if(tab==='Vouchers')return <>{tabs}<VoucherList v={v} busy={busy} send={send} again={()=>set('New voucher')}/></>
  return <div className={tab==='New voucher'?'reports':'reports saleCopy'}><article>
  {tab!=='New voucher'&&<Heading title={v.shop+' / '+(tab==='Party ledger'?'Statement / '+(people.find(p=>p.id===id)?.code||'')+' / '+(names.get(id)||''):tab)+' / '+(tab==='Day book'?showDate(date):year+'–'+(year+1))}/>}
  {tabs}
@@ -53,8 +53,8 @@ function Book({v,year,busy,send}:{v:View,year:number,busy:boolean,send:(cmd:Comm
  </>}
  {tab==='Expenses'&&<>
  <h3>Year expenses · {money(j.lines.reduce((sum,x)=>sum+x.expense,0n))}</h3>
- {j.lines.some(x=>x.expense>0n)?<div className="stocktable"><table className="n4"><thead><tr><th>Date</th><th>Reason</th><th>Account</th><th>Amount</th></tr></thead><tbody>
- {j.lines.filter(x=>x.expense>0n).map((x,i)=><tr key={i}><td>{showDate(x.date)}</td><td>{x.label}</td><td>{x.cash?'Cash':'Bank'}</td><td>{money(x.expense)}</td></tr>)}
+ {j.lines.some(x=>x.expense!==0n)?<div className="stocktable"><table className="n4"><thead><tr><th>Date</th><th>Reason</th><th>Account</th><th>Amount</th></tr></thead><tbody>
+ {j.lines.filter(x=>x.expense!==0n).map((x,i)=><tr key={i}><td>{showDate(x.date)}</td><td>{x.label}</td><td>{x.cash?'Cash':'Bank'}</td><td>{money(x.expense)}</td></tr>)}
  </tbody></table></div>:<p>No expenses recorded this year.</p>}</>}
  {tab==='Day book'&&<>
  <h3>Daily activity</h3>

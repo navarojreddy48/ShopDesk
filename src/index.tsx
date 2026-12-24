@@ -21,8 +21,14 @@ import {createRoot} from 'react-dom/client'
 import {Sprout,ArrowRight,LockKeyhole} from 'lucide-react'
 import type {View,Command} from '../shared/types'
 import {ErrorBoundary} from './errorBoundary'
+import {LockScreen,ClosedDay} from './lockScreen'
+import {SafetyDesk} from './safety'
+import {OfficialBilling} from './officialBilling'
+import {Openings} from './openings'
+import {Office,plainInvoice} from './office'
+import {earlierChoices} from './invoiceSettings'
 import './style.css'
-const titles:Record<string,string>={'Account Master':'Account Master (Party Master)','Party Name Master':'Party Name Master (Farmer Details)',Inventory:'Inventory Management',Products:'Product Catalog',Reports:'Reports & Analytics',Backups:'Backup & Restore',Activity:'Activity Log',Customers:'Customer Management',Suppliers:'Supplier Management','View Sales':'Sales Transactions','View Purchases':'Purchase Transactions'}
+const titles:Record<string,string>={'Account Master':'Account Master (Party Master)','Party Name Master':'Party Name Master (Farmer Details)',Inventory:'Inventory Management',Products:'Product Catalog',Reports:'Reports & Analytics',Backups:'Backup & Restore',Activity:'Activity Log',Customers:'Customer Management',Suppliers:'Supplier Management','View Sales':'Sales Transactions','View Purchases':'Purchase Transactions','Safety & settings':'Safety & Settings','Start official billing':'Official Billing','Opening balances':'Opening Balances'}
 const Brand=()=> <div className="brand"><Sprout size={30}/>ShopDesk</div>
 const Name=()=> <label>Username<input name="name" required pattern="[A-Za-z0-9._\-]{3,40}" title="3–40 letters, digits, dots, underscores or hyphens" placeholder="e.g. operator" autoComplete="off"/></label>
 function Secret({login=false}){
@@ -34,11 +40,20 @@ function App(){
  const [analysis,openAnalysis]=useState({index:0,month:''})
  const [ready,enter]=useState(false)
  const [v,set]=useState<View>(),[tab,go]=useState('Overview'),[error,fail]=useState(''),[msg,note]=useState(''),[busy,wait]=useState(false)
- async function send(cmd:Command,data?:unknown){
-  const silent=cmd==='status'
+ const [locked,lock]=useState<{shop?:string,name?:string,error:string}>(),[closedDay,ask]=useState<{day:string,answer:(reason:string)=>void}>()
+ async function send(cmd:Command,data?:unknown,quiet=false):Promise<boolean>{
+  const silent=cmd==='status'||quiet
   if(!silent){fail('');note('');wait(true)}
   try{
    const r=await window.desk[cmd](data)
+   // The open screen stays as it is behind the lock.
+   if(r.view.locked){lock({shop:r.view.shop,name:r.view.me?.name,error:cmd==='unlock'&&r.error||''});return false}
+   lock(undefined)
+   if(r.needsReason){
+    const day=r.needsReason,reason=await new Promise<string>(answer=>ask({day,answer}))
+    ask(undefined)
+    return reason?await send(cmd,{...data as object,closedReason:reason}):false
+   }
    if(r.view.me&&r.view.masters?.details.some(x=>x.period)&&window.originalDocs){
     try{r.view.originals=v?.originals&&v.profile?.active===r.view.profile?.active&&cmd!=='restore'?v.originals:await window.originalDocs()}
     catch{r.view.originalError=true}
@@ -47,14 +62,21 @@ function App(){
    set(r.view)
    if(!r.view.me){enter(false);go('Overview');note('')}
    if(r.error)fail(r.error)
-   else if(!silent&&r.view.me)note(({master:'Master record saved',tax:'Purchase tax saved',cash:'Cash book updated',settle:'Entry recorded',sale:data&&typeof data==='object'&&'revision' in data?'Bill updated':'Sale posted',purchase:data&&typeof data==='object'&&'previous' in data?'Purchase entry updated':'Purchase entry posted',party:'Profile saved',opening:'Opening balance saved',openYear:'Year opening saved',product:'Product saved',lot:'Batch added',move:'Stock updated',business:'Business details saved',year:'Financial year selected',backup:'Encrypted backup verified',backupKey:'Backup password saved and verified',restore:'Snapshot restored',check:'Database integrity checks passed',scan:'Year inventory recorded',access:'Sign-in preference saved',password:'Password changed'} as Record<string,string>)[cmd]||'')
+   else if(!silent&&r.view.me)note(({master:'Master record saved',tax:'Purchase tax saved',cash:'Cash book updated',settle:'Entry recorded',sale:data&&typeof data==='object'&&'revision' in data?'Bill updated':'Sale posted',purchase:data&&typeof data==='object'&&'previous' in data?'Purchase entry updated':'Purchase entry posted',party:'Profile saved',opening:'Opening balance saved',openYear:'Year opening saved',product:'Product saved',lot:'Batch added',move:'Stock updated',business:'Business details saved',year:'Financial year selected',backup:'Encrypted backup verified',backupKey:'Backup password saved and verified',restore:'Snapshot restored',check:'Database integrity checks passed',scan:'Year inventory recorded',access:'Sign-in preference saved',password:'Password changed',preferences:'Settings saved',books:'Books lock saved',numbers:'Bill numbers confirmed',official:'Official billing started',eraseIds:'Full Aadhaar numbers erased',openings:'Opening balances saved'} as Record<string,string>)[cmd]||r.notice||'')
    return !r.error
   }catch{set(undefined);fail('Cannot reach the local workspace. Restart ShopDesk.');return false}
   finally{if(!silent)wait(false)}
  }
  useEffect(()=>{
   send('status')
+  return window.onScreenLock?.(()=>{void send('status')})
  },[])
+ // Print settings used to live in this window's own storage. Move them into the database once, so backups include them.
+ useEffect(()=>{
+  if(!v?.me||!v.profile||!v.preferences||v.preferences.invoice)return
+  const old=earlierChoices(v.shop||'',v.profile.gstin)
+  if(old)void send('preferences',{invoice:old},true)
+ },[!!v?.me,!!v?.profile])
  useLayoutEffect(()=>{document.documentElement.scrollTop=0},[tab,ready])
  useEffect(()=>{
   if(!msg)return
@@ -70,6 +92,7 @@ function App(){
   if(await send(cmd,d))f.reset()
  }
  const alert=error?<p role="alert">{error}</p>:msg?<p role="status">{msg}</p>:null
+ const page=()=>{
  if(!v)return <main className="loading">{alert||'Opening local workspace…'}</main>
  const me=v.me
  if(!me)return <div className="welcome portal">
@@ -82,7 +105,7 @@ function App(){
  if(!ready||!v.profile?.active)return <><YearChoice v={v} busy={busy} logout={()=>send('logout')} choose={async y=>{
   if(v.profile?.active===y||await send('year',{start:y})){enter(true);note('');fail('')}
  }}/>{alert}</>
- if(tab==='Overview')return <Dashboard v={v} open={(i,month)=>{openAnalysis({index:i+5,month});go('Reports');note('');fail('')}} change={()=>enter(false)} logout={()=>send('logout')} go={n=>{openAnalysis({index:0,month:''});go(n);note('');fail('')}}/>
+ if(tab==='Overview')return <Dashboard v={v} open={(i,month)=>{openAnalysis({index:i+5,month});go('Reports');note('');fail('')}} change={()=>enter(false)} logout={()=>send('logout')} lock={()=>send('lock')} go={n=>{openAnalysis({index:0,month:''});go(n);note('');fail('')}}/>
  return <div className={'layout portalDesk '+(buying.includes(tab)||tab==='Purchases'?'buyDesk':'')}>
  <main data-module={tab}>
  {v.originalError&&<p role="alert">Original transaction history unavailable. Check the archive.</p>}
@@ -102,6 +125,9 @@ function App(){
  {tab==='Year opening'&&<YearOpening v={v} busy={busy} send={send}/>}
  {v.nextStarted&&tab!=='Year opening'&&<YearNotice v={v} go={go}/>}
  {tab==='Business'&&<Business v={v} send={send} busy={busy}/>}
+ {tab==='Safety & settings'&&<SafetyDesk v={v} send={send} busy={busy}/>}
+ {tab==='Start official billing'&&<OfficialBilling v={v} send={send} busy={busy} go={n=>{go(n);note('');fail('')}}/>}
+ {tab==='Opening balances'&&<Openings key={v.profile.active} v={v} send={send} busy={busy}/>}
  {tab==='Backups'&&<RecoveryPanel v={v} send={send} busy={busy}/>}
  {tab==='My password'&&<div className="splitEntry">
  <form className="panel" onSubmit={form('access')}>
@@ -114,6 +140,10 @@ function App(){
  <form className="panel" onSubmit={form('password')}><h3>Change your password</h3><p>Use at least 4 characters. Changing your password enables sign-in at startup.</p><label>Current password<input name="old" required type="password" autoComplete="current-password"/></label><Secret/><button disabled={busy}>Change password</button></form></div>}
  {tab==='Activity'&&<Activity events={v.events||[]}/>}
  </main></div>
+ }
+ return <Office.Provider value={{official:!!v?.preferences?.official,invoice:v?.preferences?.invoice||plainInvoice,details:v?.profile?.legacyProfile}}>{page()}
+ {locked&&<LockScreen shop={locked.shop} name={locked.name} error={locked.error} busy={busy} unlock={password=>send('unlock',{password})} signOut={()=>send('logout')}/>}
+ {closedDay&&!locked&&<ClosedDay day={closedDay.day} answer={closedDay.answer}/>}</Office.Provider>
 }
 createRoot(document.getElementById('root')!).render(<ErrorBoundary><App/></ErrorBoundary>)
 

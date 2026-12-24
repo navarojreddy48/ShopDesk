@@ -1,5 +1,11 @@
 import type {View} from './types'
 import {saleIndex} from './settlement'
+type Entry=NonNullable<View['cash']>[number]
+// What a cash voucher does to a customer or supplier balance. Positive means the shop is owed more.
+export function partyChange(c:Entry):{party:number,change:bigint}|undefined{
+ if(c.customer)return {party:c.customer,change:BigInt(c.amount)*(c.kind==='Reversal'?1n:-1n)}
+ if(c.supplier)return {party:c.supplier,change:-BigInt(c.amount)}
+}
 type Line={source?:string,date:string,label:string,cash:bigint,bank:bigint,party:number|null,change:bigint,expense:bigint,link?:string}
 export function journal(v:View,date:string){
  const lines:Line[]=[]
@@ -20,9 +26,10 @@ export function journal(v:View,date:string){
    continue
   }
   if(a.kind==='Count'){if(a.date===date)counts.push(a);continue}
-  const x=['Expense','Other payment','Deposit'].includes(a.kind)?-n:n
-  const transfer=a.kind==='Deposit'||a.kind==='Withdrawal'
-  add(a.date,a.kind+' / '+a.note,a.account==='Cash'?x:0n,transfer?-x:a.account==='Bank'?x:0n,a.customer??null,a.customer?-n:0n,a.kind==='Expense'?n:0n,a.customer?'opening':undefined,a.request)
+  const kind=a.undoes||a.kind,back=a.undoes?-1n:1n,moved=partyChange(a)
+  const x=(['Expense','Other payment','Deposit','Supplier payment'].includes(kind)?-n:n)*back
+  const transfer=kind==='Deposit'||kind==='Withdrawal'
+  add(a.date,(a.undoes?'Reversal of '+a.undoes:a.kind)+' / '+a.note,a.account==='Cash'?x:0n,transfer?-x:a.account==='Bank'?x:0n,moved?.party??null,moved?.change??0n,kind==='Expense'?n*back:0n,a.customer?'opening':a.supplier?'purchase'+a.payment:undefined,a.request)
  }
  const buyers=new Map<string,number|null>()
  for(const s of v.sales!){

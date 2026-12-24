@@ -22,7 +22,29 @@
 6. For goods sold last year and returned after 31 March, open Sales Return in the new year and choose the previous year's sales. The credit note, stock and balance change belong to the new year. Collect old dues from the customer ledger.
 7. A supplier bill dated after 31 March can use a previous-year receipt. Goods can also be returned against a previous-year bill. Check the GST treatment with your accountant.
 
+### Before official billing
+
+1. In Backups, set a backup password and choose a USB drive under Copy outside this PC.
+2. In Business, complete the address, GSTIN and licence numbers. Print a sample bill for your accountant.
+3. In GST reports → HSN & rates, choose Save Excel and send the list to your accountant. Correct products in Item Master.
+4. In Opening balances, enter customer and supplier dues and compare both totals with your old books. Enter opening cash and bank in Cash book → New voucher.
+5. Count stock in Inventory → Physical count.
+6. Cancel any bills that were only trials.
+7. Stop the old system, then open Start official billing, tick each item, and enter your accountant's name and approval date. This cannot be switched back.
+
+### Correcting a mistake
+
+Open Cash book → Vouchers, choose the entry and select Reverse this voucher. Give a reason. ShopDesk posts an equal opposite entry and keeps the original. Then enter the correct voucher. For a collection or refund on a bill, open the bill and choose Reverse beside the entry. Reversals must fall in the same financial year.
+
+If cash was already counted for the date, ShopDesk asks why you are adding the entry. After your accountant finishes a period, set Books locked up to in Safety & settings.
+
+### After an update
+
+ShopDesk copies the database before the new version changes it. If the new version does not work for you, open Backups → Go back to an earlier version, then install the earlier version again. Entries made after the update are missing from that copy. The newer database is kept beside it.
+
 ### Recovery
+
+After restoring an older copy, open Safety & settings and enter the last bill number you printed in each series. Sales wait until you do.
 
 New encrypted backups include held bills and unfinished entry drafts. Restore replaces current drafts with the backup contents. Older backups have no drafts. A safety backup precedes replacement in an existing workspace. For a different PC, open the verified file in a fresh workspace and use its backup password to preview (the sign-in password for copies made before one was set). Local draft encryption must be available. A new owner password may be set for that fresh workspace.
 
@@ -78,7 +100,7 @@ Choose Remind to prepare an editable WhatsApp draft with the balance and date. C
 
 ### Daily closing
 
-Choose the date, enter quantities of each denomination, and enter remaining cash or coins once. Enter zero explicitly for an empty drawer. Review counted cash against expected cash and explain any difference. Confirm to save the count. Counts preserve earlier reviews and do not change ledger balances or lock the date. Recheck after backdated entries. Assign unclassified supplier payment methods under New voucher before closing.
+Choose the date, enter quantities of each denomination, and enter remaining cash or coins once. Enter zero explicitly for an empty drawer. Review counted cash against expected cash and explain any difference. Confirm to save the count. Counts preserve earlier reviews and do not change ledger balances. A later entry on a counted date asks for a reason. Count again if the difference changes. Assign unclassified supplier payment methods under New voucher before closing.
 
 ### Bank reconciliation
 
@@ -107,16 +129,16 @@ Missing costs suppress affected profit estimates. Older imported bills contribut
 
 Close and reopen ShopDesk with Open ShopDesk.cmd. Save your business name and GSTIN first. In Business → Invoice printing choose A4, A5 or 80 mm receipt, English or తెలుగు, and a PNG or JPEG logo up to 1 MB. Enter your own UPI ID only after checking it. Save invoice preferences. Clear the ID to disable the code.
 
-Settings are local to this device and keyed by business name and GSTIN. Database snapshots exclude them. Reconfigure after changing identity or moving devices. Reprints use preferences matching the saved invoice identity. Product names, addresses and customer names print as recorded. Windows needs a Telugu font such as Nirmala UI.
+Settings are saved with your records and included in backups. Tick Print bank details to add them to invoices. Product names, addresses and customer names print as recorded. Windows needs a Telugu font such as Nirmala UI.
 
-Open a ShopDesk sales invoice, select language and paper if needed, and press Ctrl+P. Check the preview and select matching paper in the printer driver. The receipt uses 80 × 200 mm pages. Longer invoices may span pages. The payment QR uses the outstanding amount for this bill at print time. Reprint after collections or returns. Verify payee and amount before paying. No automatic payment confirmation or posting occurs. The sample arrow is a test image and test@invalid is a dummy ID.
+Open a ShopDesk sales invoice, select language and paper if needed, and press Ctrl+P. Check the preview and select matching paper in the printer driver. The receipt page is as long as the bill. Set the printer driver to roll paper or a custom length if it cuts early. The payment QR uses the outstanding amount for this bill at print time. Reprint after collections or returns. Verify payee and amount before paying. No automatic payment confirmation or posting occurs. The sample arrow is a test image and test@invalid is a dummy ID.
 
 ### GST review
 
 Open GST reports → GST verification and choose the year or month. Check the flagged references against the original records. The report checks standard GSTIN patterns and checksums, purchase review GSTINs, sales HSN length, supply treatment, duplicate sale references within the selected period and recalculated sale amounts. A flag can require manual review, including for unregistered suppliers. No HSN classification, rate certification, registration lookup or filing is performed. Use [GST Search Taxpayer](https://tutorial.gst.gov.in/userguide/taxpayersdashboard/Search_Taxpayer.htm) for registration checks.
 
-These features apply to ShopDesk sales invoices. Imported archive copies and supplier documents keep their existing print formats. The test-copy restriction remains. The UPI code is for payment only.
+These features apply to ShopDesk sales invoices. Imported archive copies and supplier documents keep their existing print formats. Documents keep the test-copy label until official billing starts. The UPI code is for payment only.
 
 ### Checks
 
-106 Node tests and React workflow passed. The final Electron run used an isolated workspace and verified logo upload, GST flags, preview, Excel and PDF export. Each single-item PDF had one page and a decodable QR for FR/1 and INR 2.00. No physical printer or live payment was tested.
+Version 0.19.0 passed 159 automated tests, the screen workflow and the desktop runs. An earlier Electron run used an isolated workspace and verified logo upload, GST flags, preview, Excel and PDF export. Each single-item PDF had one page and a decodable QR for FR/1 and INR 2.00. No physical printer or live payment was tested.

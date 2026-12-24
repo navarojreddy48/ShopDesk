@@ -1,10 +1,10 @@
 import {Highlights} from './performance'
 import {DashboardStats} from './dashboardStats'
 import {shortcuts,buying} from '../shared/history'
-import {Search,Building2,CalendarDays,LogOut,Users,ShoppingCart,Truck,Boxes,ChartColumn,Database,ArrowUpRight} from 'lucide-react'
+import {Search,Building2,CalendarDays,LogOut,LockKeyhole,Users,ShoppingCart,Truck,Boxes,ChartColumn,Database,ArrowUpRight} from 'lucide-react'
 import type {View} from '../shared/types'
 import {YearNotice} from './yearOpening'
-import {BackupNotice} from './recovery'
+import {BackupNotice,SafetyNotice} from './recovery'
 import {followUps} from '../shared/settlement'
 import {report} from '../shared/reports'
 import {money} from '../shared/payables'
@@ -34,7 +34,7 @@ const groups=[
  ['Directories',Users,'blue',['Customers','Suppliers','Products']],
  ['Sales / Purchase Data Retrieval',Search,'teal',['View Sales','View Purchases','Legacy records']],
  ['Backup & Restore',Database,'teal',['Migration preview','Backups']],
- ['Business Management',Building2,'blue',['Business','Year opening','My password']]
+ ['Business Management',Building2,'blue',['Business','Opening balances','Year opening','Start official billing','Safety & settings','My password']]
 ] as const
 function Launch({go}:{go:(route:string)=>void}){
  const [menu,open]=useState(''),[q,find]=useState('')
@@ -57,7 +57,7 @@ function Launch({go}:{go:(route:string)=>void}){
  {menu&&<div className={'jumpList '+menu}>{entries.map(n=><button key={n} onClick={()=>go(n)}>{n}<ArrowUpRight size={14}/></button>)}{!entries.length&&<p>No matching modules</p>}</div>}
  </div>
 }
-export function Dashboard({v,go,change,logout,open}:{open:(i:number,month:string)=>void,v:View,go:(n:string)=>void,change:()=>void,logout:()=>void}){
+export function Dashboard({v,go,change,logout,lock,open}:{lock:()=>void,open:(i:number,month:string)=>void,v:View,go:(n:string)=>void,change:()=>void,logout:()=>void}){
  const today=new Date(),year=v.profile!.active!,r=report(v,true)
  const day=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-')
  const month=day.slice(0,7)
@@ -76,11 +76,12 @@ export function Dashboard({v,go,change,logout,open}:{open:(i:number,month:string
   ...followUps(v).reverse().map(e=>({date:e.input.date,label:e.number,party:e.input.kind+' · '+e.input.invoice,value:BigInt(e.value)*(e.input.kind==='Collect'?1n:-1n)})),
   ...(v.originals||[]).filter(x=>x.type==='SV'||x.type==='SR').reverse().map(x=>({date:x.date,label:x.ref,party:x.party,value:x.type==='SR'?-x.amount:x.amount}))]
   .sort((a,b)=>b.date.localeCompare(a.date)).slice(0,4)
- return <div className="home"><header><PortalBrand shop={v.shop}/><div className="owner"><div><b>{v.me!.name}</b><small>Owner</small></div><button className="secondary" onClick={change}><CalendarDays size={16}/>{year}–{year+1}</button><button className="secondary" onClick={logout}><LogOut size={16}/>{v.automatic?'Sign out until restart':'Sign out'}</button></div></header>
- <main><div className="dashTitle"><div><h2>Dashboard Overview</h2><p>{today.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · Test workspace</p></div><Launch go={go}/></div>
+ return <div className="home"><header><PortalBrand shop={v.shop}/><div className="owner"><div><b>{v.me!.name}</b><small>Owner</small></div><button className="secondary" onClick={change}><CalendarDays size={16}/>{year}–{year+1}</button><button className="secondary" onClick={lock}><LockKeyhole size={16}/>Lock</button><button className="secondary" onClick={logout}><LogOut size={16}/>{v.automatic?'Sign out until restart':'Sign out'}</button></div></header>
+ <main><div className="dashTitle"><div><h2>Dashboard Overview</h2><p>{today.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}{v.preferences?.official?'':' · Test workspace'}</p></div><Launch go={go}/></div>
  {!m&&<p>Showing totals for FY {year}–{year+1}. Choose the current year for daily figures.</p>}
  <YearNotice v={v} go={go}/>
  <BackupNotice v={v} go={go}/>
+ <SafetyNotice v={v} go={go}/>
  {v.originalError&&<p role="alert">Original documents unavailable. Check the archive.</p>}
  <DashboardStats annual={r.total} due={due} monthly={m} v={v} day={day} active={!!m} months={points} payable={r.balances.reduce((n,b)=>b.net<0n?n-b.net:n,0n)} go={go}/>
  <Highlights v={v} day={day} open={open}/>
@@ -95,5 +96,5 @@ export function Dashboard({v,go,change,logout,open}:{open:(i:number,month:string
  {!!v.originals?.length&&<div className="liveStrip"><strong>FY {year}–{year+1} · Net sales {money(r.total.sales-r.total.credits)}</strong><button onClick={()=>go('Invoices')}>{v.originals.filter(x=>x.type==='SV').length} original sales</button><button onClick={()=>go('View Purchases')}>{v.originals.filter(x=>x.type==='DR').length} goods receipts</button><button onClick={()=>go('Products')}>{v.inventory!.products.length} products</button><button onClick={()=>go('Account Master')}>{v.book!.people.length} contacts</button></div>}
  <h2>System Modules</h2>
  <div className="modules">{groups.map(([name,Icon,color,links])=><article key={name}><h3><Icon className={color}/>{name}</h3>{links.map(n=><button key={n} onClick={()=>go(n)}>{n}<ArrowUpRight size={15}/></button>)}</article>)}</div>
- <footer>ShopDesk 0.18.0 · Local database</footer></main></div>
+ <footer>ShopDesk 0.19.0 · Local database</footer></main></div>
 }

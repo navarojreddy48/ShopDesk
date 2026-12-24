@@ -13,9 +13,9 @@ export function performanceData(v:View,month=''){
  const year=v.profile!.active!
  const local=report({...v,originals:[]},true),combined=report(v,true)
  const expenses=new Map<string,bigint>()
- for(const c of v.cash||[])if(c.kind==='Expense'&&c.period===year){
+ for(const c of v.cash||[])if((c.undoes||c.kind)==='Expense'&&c.period===year){
   const key=c.date.slice(0,7)
-  expenses.set(key,(expenses.get(key)||0n)+BigInt(c.amount))
+  expenses.set(key,(expenses.get(key)||0n)+BigInt(c.amount)*(c.undoes?-1n:1n))
  }
  const months=Array.from({length:12},(_,i)=>{
   const dt=new Date(year,i+3,1),ym=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')

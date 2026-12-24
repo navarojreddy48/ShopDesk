@@ -1,0 +1,19 @@
+import type {Invoice} from './sales'
+// A regular GST shop issues a tax invoice for taxed goods and a bill of supply for exempt goods.
+// One bill holding both, for a buyer without GSTIN, may use the combined title.
+export function invoiceTitle(s:Invoice){
+ if(!s.gstin)return 'Invoice'
+ const taxed=s.draft.tax!=='None'&&s.draft.lines.some(l=>Number(l.gst)>0),exempt=s.draft.tax==='None'||s.draft.lines.some(l=>!Number(l.gst))
+ return !taxed?'Bill of Supply':exempt&&!s.customerGST?'Invoice-cum-Bill of Supply':'Tax Invoice'
+}
+export type TaxRow={hsn:string,rate:string,base:number,cg:number,sg:number,ig:number}
+export function taxSummary(s:Invoice){
+ const rows=new Map<string,TaxRow>()
+ s.draft.lines.forEach((l,i)=>{
+  const hsn=s.details[i].hsn||'—',rate=String(Number(l.gst)),key=hsn+'/'+rate,r=s.result.lines[i]
+  const x=rows.get(key)||{hsn,rate,base:0,cg:0,sg:0,ig:0}
+  x.base+=r.base;x.cg+=r.cg;x.sg+=r.sg;x.ig+=r.ig
+  rows.set(key,x)
+ })
+ return [...rows.values()].sort((a,b)=>a.hsn.localeCompare(b.hsn)||Number(a.rate)-Number(b.rate))
+}

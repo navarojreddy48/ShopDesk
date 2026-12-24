@@ -1,5 +1,6 @@
 import type {View} from './types'
 import {followUps} from './settlement'
+import {partyChange} from './cash'
 export function billPaid(d:{adjustments?:{payment?:{cash:number,upi:number,card:number}}}){
  const p=d.adjustments?.payment
  return p?BigInt(p.cash)+BigInt(p.upi)+BigInt(p.card):0n
@@ -14,7 +15,10 @@ export function supplierAccount(v:View,id:number,excludeSale?:string){
  const impact=docs.map(d=>({...d,value:(totals.get(d.id)||0n)*(d.kind==='Bill'?1n:-1n)-billPaid(d)}))
  const invoices=new Set<string>()
  let receivable=0n
- for(const c of v.cash||[])if(c.customer===id)receivable-=BigInt(c.amount)
+ for(const c of v.cash||[]){
+  const moved=partyChange(c)
+  if(moved?.party===id)receivable+=moved.change
+ }
  for(const s of v.sales??[]){
   if(s.draft.party!==id||s.number===excludeSale)continue
   invoices.add(s.number)

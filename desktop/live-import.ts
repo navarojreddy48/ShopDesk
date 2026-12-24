@@ -8,7 +8,8 @@ import {originalReader,windowsVault} from './legacy'
 import {stock,stockSchema} from './inventory'
 import {book,bookSchema} from './parties'
 import {masters,masterSchema} from './master'
-import {saveBases,business,integrity,profile,writeDetails} from './recovery'
+import {integrity} from './recovery'
+import {saveBases,business,profile,writeDetails} from './profile'
 const home=join(process.env.APPDATA!,'shopdesk')
 const db=new DatabaseSync(join(home,'workspace.sqlite'))
 const apply=process.argv.includes('--apply')
@@ -28,7 +29,7 @@ try{
   console.log('Verified workspace backup',backup)
  }
  db.exec('BEGIN IMMEDIATE')
- if(db.prepare('PRAGMA user_version').get()!.user_version!==11)throw Error('Unexpected schema')
+ if(db.prepare('PRAGMA user_version').get()!.user_version!==12)throw Error('Unexpected schema')
  const only=process.argv.includes('--business-only')
  const numberingOnly=process.argv.includes('--numbering-only')
  if(!only){

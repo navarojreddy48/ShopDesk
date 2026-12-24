@@ -6,10 +6,11 @@ import {Heading} from './output'
 import {Grid} from './table'
 import {gstReport,keys,values,plus,zero} from '../shared/tax'
 import {money} from '../shared/payables'
+import {rateReview} from '../shared/rateReview'
 import type {Command,View} from '../shared/types'
 type Props={v:View,busy:boolean,send:(cmd:Command,data?:unknown)=>Promise<boolean>}
 const labels=['Base','CGST','SGST','IGST']
-const tabs=['Sales register','Purchase register','HSN summary','Credits & cancellations','Reconciliation','GST verification']
+const tabs=['Sales register','Purchase register','HSN summary','Credits & cancellations','Reconciliation','GST verification','HSN & rates']
 const fmt=(a:bigint[]|null)=>a?a.map(money):labels.map(()=>'—')
 function quantity(q:bigint){
  const n=q<0n?-q:q
@@ -59,6 +60,7 @@ function Tax({year,...props}:Props&{year:number}){
  <article><label>Reporting period<select name="gstMonth" value={month} onChange={e=>period(e.target.value)}><option value="">Full financial year</option>
  {Array.from({length:12},(_,i)=>new Date(Date.UTC(year,i+3,1)).toISOString().slice(0,7)).map(m=><option key={m} value={m}>{showMonth(m)}</option>)}</select></label>
  <div className="actions tabs" role="group" aria-label="GST report">{tabs.map((x,i)=><button key={x} aria-pressed={tab===i} className={tab===i?'':'secondary'} onClick={()=>set(i)}>{x}</button>)}</div>
+ {props.v.preferences?.official&&(v.sales||[]).some(s=>!s.official&&s.draft.date.startsWith(month))&&<p className="warn">Bills in this period saved before official billing started: {(v.sales||[]).filter(s=>!s.official&&s.draft.date.startsWith(month)).length}. Cancel any that were only trials before using these totals.</p>}
  <p>Internal review only. No filing or input credit determination. Dates follow the document, including credits and cancellations.</p>
  {(tab===0||tab===3)&&<>
  <Grid heads={['Date / Reference','Customer / GSTIN',...labels,'Round','Total']} rows={docs.map(s=>[[showDate(s.date),s.kind,s.ref,s.original,s.mode].filter(Boolean).join(' / '),s.party,...fmt(s.amounts),money(s.round),money(s.total)])}/>
@@ -82,6 +84,12 @@ function Tax({year,...props}:Props&{year:number}){
  return <><h3>GST verification · {rows.length} flags</h3>
  <p>{bills.length} ShopDesk sales · {purchases.length} purchase documents. Offline checks cover standard GSTIN format and checksum, sales HSN length, supply treatment, duplicate sale numbers and recalculated amounts. Confirm registration on the GST portal. Archive copies excluded.</p>
  {rows.length>0&&<Grid heads={['Date','Reference','Party','Review']} rows={rows}/>}</>
+ })()}
+ {tab===6&&(()=>{
+ const rows=rateReview(v),flagged=rows.filter(x=>x.notes.length).length
+ return <><h3>HSN and GST rates · {flagged} of {rows.length} to check</h3>
+ <p>Save this list as Excel and send it to your accountant. Notes compare each product with common rates and may be wrong for a particular item. ShopDesk never changes a rate. Correct products in Item Master.</p>
+ <Grid heads={['Product','Code','Category','HSN','GST rate','To check']} rows={rows.map(({p,gst,notes})=>[p.name,p.sku,p.category,p.hsn||'—',gst.trim()?gst+'%':'—',notes.join('. ')])} empty="Add products first."/></>
  })()}
  {tab===4&&<>
  <h3>Sales and HSN cross-check</h3>
