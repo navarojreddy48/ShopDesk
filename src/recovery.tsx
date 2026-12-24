@@ -1,3 +1,4 @@
+import {yearName} from '../shared/yearOpening'
 import {showTime} from '../shared/dates'
 import {useState} from 'react'
 import {backupPasswordProblem,suggestBackupPassword} from '../shared/backupPassword'
@@ -64,7 +65,7 @@ export function RecoveryPanel({v,busy,send}:Props){
  <div className="actions"><button disabled={busy}>Restore verified snapshot</button><button type="button" className="secondary" onClick={()=>send('cancel')}>Cancel</button></div></form></article>
  if(v.first&&!opened)return <button className="secondary" onClick={()=>show(true)}>Recover from backup</button>
  return <div className="recovery">
- {!v.first&&<><article><small>Current System Status</small><h3>{files.length?'Latest copy · '+stamp(Number(files[0].slice(0,13))):'Create your first backup'}</h3>
+ {!v.first&&<><article><h3>{files.length?'Latest copy · '+stamp(Number(files[0].slice(0,13))):'Create your first backup'}</h3>
  {v.profile?.log.find(x=>['hourly','manual','safety'].includes(x.kind))?.result==='Failed'&&<p role="alert">Last backup failed. Check disk space and Windows access, then back up again.</p>}
  <p>Encrypted snapshots run hourly while signed in. Older hourly copies are thinned to one a day after two days and one a month after 90 days. Manual and safety copies are kept.</p>
  <p>Check database verifies saved transactions and their stock links without changing your bills.</p>
@@ -88,9 +89,9 @@ export function Business({v,busy,send}:Props){
  const p=v.profile!,extra=p.legacyProfile
  const now=new Date()
  return <>
- <article><small>ACCOUNTING PERIOD</small><h3>{p.active?'1 Apr '+p.active+' – 31 Mar '+(p.active+1):'Choose your financial year'}</h3>
- <p>Switching years does not move stock or balances. Use Year opening in Business Management to carry them forward.</p>
- <div className="actions tabs" role="group" aria-label="Financial year">{p.years.map(y=><button key={y} aria-pressed={p.active===y} className={p.active===y?'':'secondary'} disabled={busy||p.active===y} onClick={()=>send('year',{start:y})}>{y}–{y+1}</button>)}</div>
+ <article><h3>{p.active?'Financial year '+yearName(p.active):'Choose your financial year'}</h3>
+ <p>Switching years does not move stock or balances. Use Year opening to carry them forward.</p>
+ <div className="actions tabs" role="group" aria-label="Financial year">{p.years.map(y=><button key={y} aria-pressed={p.active===y} className={p.active===y?'':'secondary'} disabled={busy||p.active===y} onClick={()=>send('year',{start:y})}>{yearName(y)}</button>)}</div>
  <form className="actions yearForm" onSubmit={e=>{e.preventDefault();send('year',{start:Number(new FormData(e.currentTarget).get('start'))})}}>
  <label>Starting year<input type="number" name="start" required min={1900} max={2199} defaultValue={p.active||now.getFullYear()-(now.getMonth()<3?1:0)}/></label><button disabled={busy}>Add or select year</button></form></article>
  <form className="businessEditor" key={JSON.stringify([v.shop,p.address,p.phone,p.gstin,extra])} onSubmit={async e=>{
@@ -112,7 +113,7 @@ export function Business({v,busy,send}:Props){
  <label className="fullAddress">Business address and PIN<input name="address" maxLength={300} defaultValue={p.address}/></label>
  <label>Shop mobile number 1<input name="phone" type="tel" maxLength={24} defaultValue={p.phone}/></label>
  <label>Shop mobile number 2<input name="detail.alternate" type="tel" maxLength={120} defaultValue={extra?.alternate}/></label>
- </div><p>Both mobile numbers print on every bill, receipt and credit note.</p></article>
+ </div></article>
  <article><h3>Licences</h3><div className="fields">
  {([['fertilizer','Fertilizer licence (retail)'],['wholesale','Fertilizer licence (wholesale)'],['pesticide','Pesticide licence'],['seed','Seed licence'],['cotton','Cotton seed licence']] as const).map(([key,label])=><label key={key}>{label}<input name={'detail.'+key} maxLength={120} defaultValue={extra?.[key]}/></label>)}
  </div></article>

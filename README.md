@@ -2,7 +2,7 @@
 
 ShopDesk is a Windows desktop billing application for agricultural retailers and wholesalers. A single owner can manage fertilizer, seed, pesticide and other product sales, receive purchases, track stock by batch, collect dues and review performance by financial year. Records are stored locally in SQLite.
 
-**Version 0.20.3.** Every document is marked as a test copy until the owner completes **Start official billing**, which records the accountant's approval. See the [release notes](docs/release-notes-0.20.3.md). GST checks run offline and do not establish registration, certify tax treatment or submit returns.
+**Version 0.20.4.** Every document is marked as a test copy until the owner completes **Start official billing**, which records the accountant's approval. See the [release notes](docs/release-notes-0.20.4.md). GST checks run offline and do not establish registration, certify tax treatment or submit returns.
 
 [Quick start](#quick-start) · [Feature guide](#feature-guide) · [Keyboard shortcuts](#keyboard-shortcuts) · [Owner guide](docs/owner-guide.md) · [Backup and recovery](#backup-and-recovery)
 

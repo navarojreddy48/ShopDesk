@@ -118,6 +118,9 @@ input[readonly]{background:#eff3f0}
 .outputTools select{min-width:130px}
 .outputTools p{max-width:540px;overflow-wrap:anywhere}
 .reportHeading,.customNote{padding:16px 0}
+.reportHeading{padding-top:0}
+.reports .reportHeading .outputTools .actions,.reports .searchPanel>label:first-child{margin-top:0}
+@media screen{.paperOnly{display:none}}
 .customNote{text-align:center;border-top:1px dashed #aaa;margin-top:16px}
 .thermal .saleScroll,.thermal .invoiceTotals,.thermal .customNote{max-width:76mm;margin-inline:auto}
 .thermal table,.thermal tbody,.thermal tr,.thermal td{display:block;width:100%}

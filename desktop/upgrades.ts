@@ -1,3 +1,4 @@
+import {yearName} from '../shared/yearOpening'
 import {DatabaseSync} from 'node:sqlite'
 import {copyFileSync,existsSync,mkdirSync,readdirSync,renameSync,rmSync} from 'node:fs'
 import {basename,dirname,join} from 'node:path'
@@ -50,7 +51,7 @@ function keepNumbers(path:string,ready:string){
     years.add(y)
     const bases=billingFor(live,y)||{},last=Object.entries(lastNumbers(live,y))
     for(const [k,n] of last)issued[y+'/'+k]=n
-    if(last.length)shown.push('FY '+y+'–'+(y+1)+': '+last.map(([k,n])=>/^[FPSO][RW]$/.test(k)?billNumber(bases,k,n):k+' '+n).join(', '))
+    if(last.length)shown.push('FY '+yearName(y)+': '+last.map(([k,n])=>/^[FPSO][RW]$/.test(k)?billNumber(bases,k,n):k+' '+n).join(', '))
    }
   }finally{live.close()}
  }catch{/* A damaged database cannot tell. The owner is still asked for the numbers. */}

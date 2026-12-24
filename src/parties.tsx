@@ -1,3 +1,4 @@
+import {yearName} from '../shared/yearOpening'
 import {showDate,showTime} from '../shared/dates'
 import {useRecordScroll} from './scroll'
 import {Extras,withExtras} from './extras'
@@ -58,7 +59,7 @@ function Ledger({p,v,busy,send,edit,back}:Props&{p:Party,edit:()=>void,back:()=>
  {p.gstin&&<p>GSTIN · {p.gstin}</p>}
  <div className="counts"><section>Credit limit<b>{p.credit===null?'Unset':rupees(p.credit)}</b></section>
  <section>Opening balance<div><Balance entry={latest}/></div></section>
- <section>Financial year<b>{period?period+'–'+(period+1):'Unset'}</b></section></div>
+ <section>Financial year<b>{period?yearName(period):'Unset'}</b></section></div>
  {period&&['Supplier','Both','FarmerSupplier'].includes(p.kind)&&<p><strong>{account.due<0n?'Supplier credit':'Shop owes'} · {money(account.due<0n?-account.due:account.due)}</strong> · Includes opening and posted purchases, returns and payments.</p>}
  {period&&p.kind!=='Supplier'&&<p>Unpaid sales this year · {money(unpaid)} (excluding opening balance)</p>}
  {p.credit!==null&&latest?.side==='Debit'&&latest.amount>p.credit&&<p className="warn">Opening receivable exceeds the credit limit.</p>}

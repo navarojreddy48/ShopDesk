@@ -6,7 +6,7 @@ const keyFields:Record<string,string>={
  MASTER:'CODE DESC TYPE CITY OPBAL BALANCE',PARTY:'PARNAME CITY MANDAL PHONENO',ITEM:'ITEMCODE DESC PACKING UOM STOCK ITEMRATE',BATCH:'ITEMCODE BATCHNO MFGDATE EXPDATE OPQTY STOCKQTY',
  SALES1:'INVDATE TYPE INVTYPE INVNO CUSCODE BILLAMT',SALES2:'INVDATE TYPE INVTYPE INVNO ITEMCODE BATCHNO QTY',TRANS:'VOUDATE TYPE VOUNO CODE DRCR VOU_AMT'
 }
-function yearLabel(folder:string){return folder==='Root'?'Top-level files':'20'+folder.slice(3,5)+'–20'+folder.slice(5)}
+function yearLabel(folder:string){return folder==='Root'?'Top-level files':'20'+folder.slice(3,5)+'–'+folder.slice(5)}
 export function Legacy({year}:{year:number}){
  const [q,set]=useState({folder:'LGF'+String(year).slice(-2)+String(year+1).slice(-2),table:'ITEM',mode:'Active',page:0,search:''})
  const [text,type]=useState(''),[data,load]=useState<ArchivePage|null>(),[error,fail]=useState(''),[detail,open]=useState<string[]>()

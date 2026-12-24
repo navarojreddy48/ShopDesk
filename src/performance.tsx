@@ -55,7 +55,7 @@ export function Analysis({v,index,initialMonth}:{v:View,index:number,initialMont
  {index===0&&<><select value={category} aria-label="Product category" onChange={e=>filter(e.target.value)}><option value="">All categories</option>{['Fertilizer','Pesticide','Seed','Other'].map(c=><option key={c}>{c}</option>)}</select>
  <select aria-label="Order products" value={sort} onChange={e=>order(e.target.value)}><option value="Sales">Highest sales</option><option value="Profit">Highest profit</option><option value="Loss">Lowest profit</option></select></>}
  </div>
- <h3>{analysisTabs[index]} · {title}{category&&' · '+category}{query&&' · '+query}</h3>
+ <h3 className="paperOnly">{analysisTabs[index]} · {title}{category&&' · '+category}{query&&' · '+query}</h3>
  {index===0&&<>
  <div className="counts"><section>ShopDesk sales before GST<b>{money(totals.base)}</b></section><section>Estimated gross profit<b>{totals.missing?'Cost missing':products.some(p=>p.local)?money(totals.base-totals.cost):'—'}</b></section><section>Original line amounts<b>{money(totals.archive)}</b></section></div>
  <p>ShopDesk figures exclude GST and use saved purchase rates. Quantities and costs reverse on the return date. Original line amounts are separate and may exclude bill adjustments.</p>
@@ -97,7 +97,7 @@ export function Highlights({v,day,open}:{v:View,day:string,open:(i:number,month:
  const archived=lead?undefined:a.products.find(p=>p.archive>0n)
  const village=a.villages.find(x=>x.net>0n&&!['Unassigned','Walk-in'].includes(x.name))
  return <section className="businessPulse">
- <div className="pulseHeader"><div><small>BUSINESS PERFORMANCE</small><h3>{i<0?'Financial year':a.months[i].label} · {money(a.sales)} net sales</h3></div><Period data={a} month={month} change={change}/></div>
+ <div className="pulseHeader"><div><h3>{i<0?'Financial year':a.months[i].label} · {money(a.sales)} net sales</h3></div><Period data={a} month={month} change={change}/></div>
  <div className="pulseGrid">{analysisTabs.map((t,k)=>{
  const Icon=icons[k]
  const labels=[lead?.name||archived?.name||'No sales',village?.name||'No linked village',i<0?best?.label||'No sales':variation(a.sales,prev?.sales),money(cash.closing)]

@@ -161,4 +161,4 @@ These features apply to ShopDesk sales invoices. Imported archive copies and sup
 
 ### Checks
 
-Version 0.20.3 passed 171 automated tests, the screen workflow and the desktop runs. An earlier Electron run used an isolated workspace and verified logo upload, GST flags, preview, Excel and PDF export. Each single-item PDF had one page. No physical printer or live payment was tested.
+Version 0.20.4 passed 171 automated tests, the screen workflow and the desktop runs. An earlier Electron run used an isolated workspace and verified logo upload, GST flags, preview, Excel and PDF export. Each single-item PDF had one page. No physical printer or live payment was tested.

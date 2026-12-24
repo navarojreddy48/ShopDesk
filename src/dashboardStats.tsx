@@ -72,12 +72,12 @@ export function DashboardStats({v,day,active,months,payable,go,due,monthly,annua
  <details name="queue"><summary><CalendarClock size={17}/>Expired or due in 30 days · {expiry.length}</summary>{!expiry.length&&<p>No stocked batches due.</p>}{expiry.map(b=><div key={b.id}><b>{names.get(b.product)}</b> {printedBatch(b.number)}<br/>{b.expiry<day?'Expired':'Expires'} {b.expiry.split('-').reverse().join('-')}</div>)}<button className="secondary" onClick={()=>go('Inventory')}>Review 90-day alerts in Inventory</button></details>
  <button className="secondary" onClick={()=>go('Cash book')}>Accounts and collections <ArrowUpRight size={16}/></button>
  </div>
- <small>Collections include checkout payments and previous dues. Balances exclude archive-only bills.</small>
- {visible&&<article className="profitTrend"><h3>Monthly estimated gross profit</h3><small>ShopDesk sales only. Uses the purchase rate saved at sale. Earlier bills without a saved cost are marked Cost missing.</small>
+ {!!v.originals?.length&&<small>Balances exclude archive-only bills.</small>}
+ {visible&&<article className="profitTrend"><h3>Monthly estimated gross profit</h3><small>ShopDesk sales less returns, before GST and operating expenses, at the purchase rate saved with each sale. Archive-only sales are excluded.</small>
  <div className="profitMonths">{months.map(m=>{
   const n=amounts.get(m.ym),value=n===null?'Missing cost':money(n||0n)
   return <div key={m.ym} title={m.ym+' · '+value}><div className="profitPlot"><i style={{height:Math.abs(Number(n||0))/scale*48+'%',...(Number(n)<0?{top:'50%',background:'#be3b36'}:{bottom:'50%'})}}/></div>
   <b>{m.name}</b><small>{value}</small></div>
- })}</div><small>ShopDesk sales less returns, excluding GST, at current purchase rates. Archive-only sales and operating expenses are excluded.</small></article>}
+ })}</div></article>}
  </section>
 }

@@ -20,7 +20,7 @@ export function Output({title,invoice=false,autoPrint=false,paper,onPaper,half,o
   const rows:string[][]=[[official?'ShopDesk':'ShopDesk / TEST COPY / NOT FOR TAX USE'],[title]]
   if(format==='xlsx'){
    for(const el of root.querySelectorAll<HTMLElement>('h2,h3,p,tr,.invoiceTotals>div,.counts>section,.identity,.customNote')){
-    if(el.closest('.outputTools,.nextCopy'))continue
+    if(el.closest('.outputTools,.nextCopy,.reportHeading'))continue
     if(el.matches('tr')){
      const cells=Array.from(el.children).filter(x=>!x.classList.contains("outputTools")).map(x=>(x as HTMLElement).innerText)
      if(el.querySelector('th'))cells.unshift('#header')
@@ -43,6 +43,7 @@ export function Output({title,invoice=false,autoPrint=false,paper,onPaper,half,o
  <button className="secondary" disabled={busy} onClick={()=>save('xlsx')}><FileSpreadsheet size={16}/>Save Excel</button>
  </div>{preview&&<PrintPreview title={title} close={()=>show(false)} save={()=>save('pdf')}/>}{message&&<p role="status">{message}</p>}</div>
 }
-export function Heading({title}:{title:string}){
- return <div className="reportHeading"><TrialLabel/><h3>{title}</h3><Output title={title}/></div>
+// Paper names the shop, report and period. On screen the page and its tabs already do.
+export function Heading({title,screen}:{title:string,screen?:string}){
+ return <div className="reportHeading">{screen&&<h3 className="outputTools">{screen}</h3>}<div className="paperOnly"><TrialLabel/><h3>{title}</h3></div><Output title={title}/></div>
 }

@@ -1,3 +1,4 @@
+import {yearName} from '../shared/yearOpening'
 import {useRecordScroll} from './scroll'
 import {showDate,showMonth} from '../shared/dates'
 import {issues,validGST} from '../shared/invoiceChecks'
@@ -56,7 +57,7 @@ function Tax({year,...props}:Props&{year:number}){
  const pending=purchases.filter(p=>!p.amounts).length
  const matched=purchases.filter(p=>p.diff)
  return <div className="reports saleCopy taxReport">
- <Heading title={v.shop+' / '+tabs[tab]+' / '+(month?showMonth(month):year+'–'+(year+1))}/>
+ <Heading title={v.shop+' / '+tabs[tab]+' / '+(month?showMonth(month):yearName(year))}/>
  <article><label>Reporting period<select name="gstMonth" value={month} onChange={e=>period(e.target.value)}><option value="">Full financial year</option>
  {Array.from({length:12},(_,i)=>new Date(Date.UTC(year,i+3,1)).toISOString().slice(0,7)).map(m=><option key={m} value={m}>{showMonth(m)}</option>)}</select></label>
  <div className="actions tabs" role="group" aria-label="GST report">{tabs.map((x,i)=><button key={x} aria-pressed={tab===i} className={tab===i?'':'secondary'} onClick={()=>set(i)}>{x}</button>)}</div>

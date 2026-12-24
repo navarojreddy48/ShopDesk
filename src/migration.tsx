@@ -1,3 +1,4 @@
+import {yearName} from '../shared/yearOpening'
 import {useState} from 'react'
 import type {Migration} from '../desktop/migration'
 import {Grid} from './table'
@@ -21,8 +22,8 @@ export function MigrationDesk({year}:{year:number}){
   }catch{set(undefined);warn('Could not open the preview.')}finally{wait(false)}
  }}>{busy?'Checking tables…':'Preview year folder'}</button>
  {error&&<p role="alert">{error}</p>}</article>
- {data&&<><article><h3>Source FY {data.year}–{data.year+1}</h3>
- {year!==data.year&&<p className="warn">ShopDesk is set to {year}–{year+1}. The source year differs.</p>}
+ {data&&<><article><h3>Source FY {yearName(data.year)}</h3>
+ {year!==data.year&&<p className="warn">ShopDesk is set to {yearName(year)}. The source year differs.</p>}
  <div className="counts"><section>Candidate rows<b>{rows.length}</b></section><section>Need review<b>{flags}</b></section><section>No flags<b>{rows.length-flags}</b></section></div>
  <p>{data.excluded} other accounts excluded. Shared names and phones are review hints. No automatic merging or stock posting.</p>
  <details><summary>Stock checks and source tables</summary>

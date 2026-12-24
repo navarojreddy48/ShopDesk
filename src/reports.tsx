@@ -1,3 +1,4 @@
+import {yearName} from '../shared/yearOpening'
 import {analysisTabs,Analysis} from './performance'
 import {Heading} from './output'
 import {Grid} from './table'
@@ -16,7 +17,7 @@ export function Reports({v,compact=false,initial=0,initialMonth=''}:{v:View,comp
  if(!data)return compact?null:<article>Choose a financial year in Business to view reports.</article>
  const {total:t,periods,walkIn}=data
  const cards=[['Net sales',t.sales-t.credits],['Net purchases',t.bills-t.returns],['Estimated gross profit',estimate(t)]] as const
- const overview=<article><h3>Financial year {year}–{year!+1}</h3><div className="counts">{cards.map(([label,value])=><section key={label}>{label}<b>{value===null?'Cost missing':money(value)}</b></section>)}</div>
+ const overview=<article><h3>Financial year {yearName(year!)}</h3><div className="counts">{cards.map(([label,value])=><section key={label}>{label}<b>{value===null?'Cost missing':money(value)}</b></section>)}</div>
  <p>Sales include tax and rounding. Profit uses purchase rates saved when sales were posted and excludes sales tax and operating expenses.</p></article>
  if(compact)return overview
  const period=monthly?'Month':'Day'
@@ -27,7 +28,7 @@ export function Reports({v,compact=false,initial=0,initialMonth=''}:{v:View,comp
  }
  const stock=v.inventory!,{lots,items}=balances(stock)
  const products=new Map(stock.products.map(p=>[p.id,p]))
- return <div className="reports saleCopy"><Heading title={v.shop+' / '+tabs[tab]+' / '+year+'-'+(year!+1)+(tab===2&&urgent?' / Expired or due in 30 days':'')}/>{tab<5&&overview}
+ return <div className="reports saleCopy"><Heading title={v.shop+' / '+tabs[tab]+' / '+yearName(year!)+(tab===2&&urgent?' / Expired or due in 30 days':'')}/>{tab<5&&overview}
  {tab<5&&!!v.originals?.length&&<p>Sales include original invoices. Purchase receipts without bills have no purchase value. Payment and outstanding figures cover ShopDesk activity only. Historical tax and cost splits are excluded.</p>}
  <article><div className="actions tabs" role="group" aria-label="Report">{tabs.map((name,i)=><button key={name} aria-pressed={tab===i} className={tab===i?'':'secondary'} onClick={()=>set(i)}>{name}</button>)}</div>
  {tab>=5&&<Analysis key={tab} v={v} index={tab-5} initialMonth={initialMonth}/>}
@@ -48,6 +49,6 @@ export function Reports({v,compact=false,initial=0,initialMonth=''}:{v:View,comp
  return <section key={name}><h3>{name} · {money(sum)}</h3><Grid heads={['Account','Opening','Sales balance','Purchase effect','Net']} rows={list.map(a=>[a.p.code+' / '+a.p.name,money(a.opening),money(a.sales),money(-a.purchases),money(a.net)])}/></section>
  })}
  {walkIn!==0n&&<p>Walk-in balance {money(walkIn)}</p>}</>}
- {tab===4&&<>{grid(['Net sales before tax','Estimated cost','Estimated gross profit'],profit)}<p>Cost excludes GST and uses the purchase rate saved on each sale line. Returns reverse the original cost. Missing costs and archive-only sales make the affected estimate unavailable.</p></>}
+ {tab===4&&<>{grid(['Net sales before tax','Estimated cost','Estimated gross profit'],profit)}<p>Returns reverse the original cost. Missing costs and archive-only sales make the affected estimate unavailable.</p></>}
  </article></div>
 }

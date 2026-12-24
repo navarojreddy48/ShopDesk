@@ -1,3 +1,4 @@
+import {yearName} from '../shared/yearOpening'
 import {collect} from './collections'
 import {priorClosing} from './closing'
 import {hsnMarker,hsnChanges,applyHsn} from './hsn'
@@ -428,7 +429,7 @@ export class Store{
      const a=z.strictObject({start:year}).parse(input)
      this.db.prepare('INSERT OR IGNORE INTO years VALUES(?)').run(a.start)
      this.db.prepare('UPDATE profile SET active=?').run(a.start)
-     this.audit('Selected year '+a.start+'–'+(a.start+1));break
+     this.audit('Selected year '+yearName(a.start));break
     }
     case 'scan':{
      if(!selectedPath)throw new Notice('Select one extracted year folder.')

@@ -9,7 +9,7 @@ import {Grid} from './table'
 
 function Sheet({v,title,refNo,date,children}:{v:View,title:string,refNo:string,date:string,children:React.ReactNode}){
  return <div className="reports saleCopy paperSheet">
-  <Heading title={title+' · '+refNo}/>
+  <Heading title={title+' · '+refNo} screen={title+' · '+refNo}/>
   <article>
    <header><div><h2>{v.shop}</h2><p>{v.profile?.address}</p>
    {v.profile?.gstin&&<p>GSTIN {v.profile.gstin}</p>}</div>

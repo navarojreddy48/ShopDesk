@@ -29,7 +29,7 @@ import {Openings} from './openings'
 import {Office,plainInvoice} from './office'
 import {earlierChoices} from './invoiceSettings'
 import './style.css'
-const titles:Record<string,string>={'Account Master':'Account Master (Party Master)','Party Name Master':'Party Name Master (Farmer Details)',Inventory:'Inventory Management',Products:'Product Catalog',Reports:'Reports & Analytics',Backups:'Backup & Restore',Activity:'Activity Log',Customers:'Customer Management',Suppliers:'Supplier Management','View Sales':'Sales Transactions','View Purchases':'Purchase Transactions','Safety & settings':'Safety & Settings','Start official billing':'Official Billing','Opening balances':'Opening Balances'}
+const titles:Record<string,string>={'Account Master':'Account Master','Party Name Master':'Party Name Master',Inventory:'Inventory Management',Products:'Product Catalog',Reports:'Reports & Analytics',Backups:'Backup & Restore',Activity:'Activity Log',Customers:'Customer Management',Suppliers:'Supplier Management','View Sales':'Sales Transactions','View Purchases':'Purchase Transactions','Safety & settings':'Safety & Settings','Start official billing':'Official Billing','Opening balances':'Opening Balances'}
 const Brand=()=> <div className="brand"><Sprout size={30}/>ShopDesk</div>
 const Name=()=> <label>Username<input name="name" required pattern="[A-Za-z0-9._\-]{3,40}" title="3–40 letters, digits, dots, underscores or hyphens" placeholder="e.g. operator" autoComplete="off"/></label>
 function Secret({login=false}){
@@ -97,8 +97,8 @@ function App(){
  if(!v)return <main className="loading">{alert||'Opening local workspace…'}</main>
  const me=v.me
  if(!me)return <div className="welcome portal">
-  <main><div className="entry"><PortalBrand shop={v.shop}/>{!v.preview&&<form onSubmit={form(v.first?'setup':'login')} key={String(v.first)}><small>{v.first?'FIRST TIME SETUP':'LOCAL SIGN-IN'}</small><h2>{v.first?'Create your workspace':'Welcome back'}</h2>
-   <p>{v.first?'Set up your owner account on this computer.':'Sign in with your local account.'}</p>
+  <main><div className="entry"><PortalBrand shop={v.shop}/>{!v.preview&&<form onSubmit={form(v.first?'setup':'login')} key={String(v.first)}><h2>{v.first?'Create your workspace':'Welcome back'}</h2>
+   {v.first&&<p>Set up your owner account on this computer.</p>}
    {v.first&&<Shop/>}<Name/><Secret login={!v.first}/>{alert}
    <button disabled={busy}>{v.first?'Create workspace':'Sign in'}<ArrowRight size={18}/></button>
    <footer><LockKeyhole size={15}/>Stored locally · No cloud connection</footer></form>}{v.preview&&alert}{v.first&&<RecoveryPanel v={v} send={send} busy={busy}/>}</div></main>
@@ -110,7 +110,7 @@ function App(){
  return <div className={'layout portalDesk '+(buying.includes(tab)||tab==='Purchases'?'buyDesk':'')}>
  <main data-module={tab}>
  {v.originalError&&<p role="alert">Original transaction history unavailable. Check the archive.</p>}
- <div className="pageTitle"><button className="secondary" aria-label="Back to dashboard" title="Back to dashboard" onClick={()=>{if(v.preview)send('cancel');go('Overview');note('');fail('')}}><ArrowLeft size={16}/>Back</button><h2>{titles[tab]||tab.replace(/ Sale (Retail|Wholesale)$/, ' Sale ($1)')}</h2>{tab.endsWith('Wholesale')&&<b>Wholesale</b>}</div>{alert}
+ <div className="pageTitle"><button className="secondary" aria-label="Back to dashboard" title="Back to dashboard" onClick={()=>{if(v.preview)send('cancel');go('Overview');note('');fail('')}}><ArrowLeft size={16}/>Back</button><h2>{titles[tab]||tab.replace(/ Sale (Retail|Wholesale)$/, ' Sale ($1)')}</h2></div>{alert}
  {(tab==='Master Entry'||tab.endsWith(' Master'))&&<MasterDesk key={tab} tab={tab} v={v} busy={busy} send={send}/>}
  {(tab==='Customers'||tab==='Suppliers')&&<Directory key={tab} supplier={tab==='Suppliers'} v={v} send={send} busy={busy}/>}
  {tab==='Cash book'&&<CashBook v={v} busy={busy} send={send}/>}
@@ -152,6 +152,6 @@ function Activity({events}:{events:NonNullable<View['events']>}){
  const [query,set]=useState('')
  const filtered=events.filter(e=>[e.actor,e.action,dateText(new Date(e.time.replace(' ','T')+'Z').toLocaleDateString('en-CA'))].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
  return <><div className="metrics"><section>Recent events<b>{events.length}</b></section><section>Actions<b>{new Set(events.map(e=>e.action)).size}</b></section><section>Matching events<b>{filtered.length}</b></section></div>
- <article className="stocktable"><h3>Activity History</h3><label>Search<input placeholder="Action, owner or date" value={query} onChange={e=>set(e.target.value)}/></label>
- <table><thead><tr><th>Time</th><th>Owner</th><th>Action</th></tr></thead><tbody>{filtered.map((e,i)=><tr key={i}><td>{showTime(e.time.replace(' ','T')+'Z')}</td><td>{e.actor}</td><td>{e.action.replace(/\b\d{4}-\d\d-\d\d\b/g,showDate)}</td></tr>)}</tbody></table>{!filtered.length&&<p>No matching events.</p>}</article></>
+ <article className="stocktable"><label>Search<input placeholder="Action, owner or date" value={query} onChange={e=>set(e.target.value)}/></label>
+ <table><thead><tr><th>Time</th><th>Owner</th><th>Action</th></tr></thead><tbody>{filtered.map((e,i)=><tr key={i}><td>{showTime(e.time.replace(' ','T')+'Z')}</td><td>{e.actor}</td><td>{e.action.replace(/\b\d{4}-\d\d-\d\d\b/g,showDate).replace(/\b(\d{4})–\d\d(\d\d)\b/g,'$1–$2')}</td></tr>)}</tbody></table>{!filtered.length&&<p>No matching events.</p>}</article></>
 }

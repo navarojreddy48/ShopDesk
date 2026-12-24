@@ -1,3 +1,4 @@
+import {yearName} from '../shared/yearOpening'
 import {showDate} from '../shared/dates'
 import {useMemo,useState} from 'react'
 import type {Command,View} from '../shared/types'
@@ -33,8 +34,8 @@ export function StockReview({v,today,busy,send,children}:Props){
  return <>
  <div className="actions tabs" role="group" aria-label="Stock section">{tabs.map((title,i)=><button type="button" key={title} disabled={busy} className={tab===i?'':'secondary'} aria-pressed={tab===i} onClick={()=>{select(i);search('');choose('');confirm(false);status('')}}>{title}{i>0?' · '+totals[i]:''}</button>)}</div>
  {tab===0?children:<article className="stockReview saleCopy">
- {tab!==4?<Heading title={tabs[tab]}/>:<h3>Physical stock verification</h3>}
- <p>FY {v.profile!.active}–{v.profile!.active!+1} · Stock on file · Analysis through {showDate(asOf)}</p>
+ {tab!==4&&<Heading title={v.shop+' / '+tabs[tab]+' / '+yearName(v.profile!.active!)}/>}
+ <p>Stock as of {showDate(asOf)}</p>
  {v.originalError&&<p role="alert">Original bills unavailable. Sales history and suggestions may be incomplete.</p>}
  {!review&&<div className="entryGrid outputTools">
  <label>Find stock<input type="search" placeholder="Product, SKU or barcode" value={query} onChange={e=>search(e.target.value)}/></label>

@@ -462,7 +462,7 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
  <div>Grand Total<strong>{fmt(r?.total||0)}</strong></div></div></article>}
  {(error||problem)&&<p role="alert">{error||problem}</p>}
  <div className="actions saleSave">{review&&<button type="button" className="secondary" onClick={()=>{confirm(false);setPrint(false);printNow.current=false}}>Edit sale</button>}<button data-submit disabled={busy||!r}><Save size={16}/>{editing?(review?'Confirm changes':'Review changes'):(review?(toPrint?'Confirm & print':'Confirm sale'):'Save Invoice')}</button></div>
- <small className="testHint">{official?'':'Test workspace · '}Confirming posts stock changes.</small>
+ {!official&&<small className="testHint">Test workspace</small>}
  </form>
 }
 

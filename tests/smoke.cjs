@@ -38,7 +38,7 @@ async function check(){
  await click('Products DBF');await see('Test product')
  if(process.env.SHOP_SAMPLES)await p.screenshot({path:path.join(process.env.SHOP_SAMPLES,'legacy.png'),fullPage:true})
  await click('Back to dashboard')
- await click('Migration preview');await click('Preview year folder');await see('Source FY 2025–2026')
+ await click('Migration preview');await click('Preview year folder');await see('Source FY 2025–26')
  await click('Farmers (1)');await see('Sample farmer')
  await click('Batches (1)');await see('B1')
  if(process.env.SHOP_SAMPLES)await p.screenshot({path:path.join(process.env.SHOP_SAMPLES,'migration.png'),fullPage:true})

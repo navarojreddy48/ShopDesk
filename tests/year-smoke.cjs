@@ -59,7 +59,7 @@ async function run(){
  await p.getByText('Purchase entry posted',{exact:false}).waitFor()
  v=await view();assert.equal(v.purchases.docs.length,1);assert.match(Object.values(v.sourceRefs)[0],/Receipt DC1/)
  // Reminder and read-only state in the old year.
- await back();await click('2026–2027');await p.locator('[name=financialYear]').selectOption('2025');await click('Continue to System')
+ await back();await click('2026–27');await p.locator('[name=financialYear]').selectOption('2025');await click('Continue to System')
  await p.getByText('has already been opened from this year',{exact:false}).waitFor()
  await click('View Sales');await click('Open');await p.getByText('Select that year to continue',{exact:false}).waitFor()
  assert.equal(await p.getByRole('button',{name:'Return items'}).count(),0)

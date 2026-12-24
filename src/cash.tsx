@@ -1,3 +1,4 @@
+import {yearName} from '../shared/yearOpening'
 import {showDate} from '../shared/dates'
 import {Villages,Closing} from './accountTools'
 import {Ageing,ShareLedger} from './accounts'
@@ -35,7 +36,7 @@ function Book({v,year,busy,send}:{v:View,year:number,busy:boolean,send:(cmd:Comm
  const tabs=<div className="actions tabs" role="group" aria-label="Cash book section">{['Day book','New voucher','Vouchers','Expenses','Party ledger','Balance ageing','Village collections','Daily closing','Bank reconciliation'].map(t=><button key={t} aria-pressed={tab===t} disabled={!!draft} className={tab===t?'':'secondary'} onClick={()=>set(t)}>{t}</button>)}</div>
  if(tab==='Vouchers')return <>{tabs}<VoucherList v={v} busy={busy} send={send} again={()=>set('New voucher')}/></>
  return <div className={tab==='New voucher'?'reports':'reports saleCopy'}><article>
- {tab!=='New voucher'&&<Heading title={v.shop+' / '+(tab==='Party ledger'?'Statement / '+(people.find(p=>p.id===id)?.code||'')+' / '+(names.get(id)||''):tab)+' / '+(tab==='Day book'?showDate(date):year+'–'+(year+1))}/>}
+ {tab!=='New voucher'&&<Heading title={v.shop+' / '+(tab==='Party ledger'?'Statement / '+(people.find(p=>p.id===id)?.code||'')+' / '+(names.get(id)||''):tab)+' / '+(tab==='Day book'?showDate(date):yearName(year))}/>}
  {tabs}
  {['Village collections','Daily closing','Bank reconciliation'].includes(tab)&&<>
  <label className="outputTools">Review date<input type="date" name="reviewDate" min={start} max={end} disabled={busy} value={date} onChange={e=>{if(e.target.value>=start&&e.target.value<=end)day(e.target.value)}}/></label>
@@ -61,8 +62,7 @@ function Book({v,year,busy,send}:{v:View,year:number,busy:boolean,send:(cmd:Comm
  {j.today.length?<div className="stocktable"><table className="n3 n4 n5"><thead><tr><th>Entry</th><th>Account</th><th>Cash</th><th>Bank</th><th>Party change</th></tr></thead><tbody>
  {j.today.map((x,i)=><tr key={i}><td>{x.label}</td><td>{names.get(x.party!)||'—'}</td><td>{money(x.cash)}</td><td>{money(x.bank)}</td><td>{money(x.change)}</td></tr>)}
  </tbody></table></div>:<p>No transactions on this day.</p>}
- <p>Each day starts at the previous book closing. Counts compare physical cash with the current records and never adjust them.</p>
- <h3>Year openings, payment methods and selected day counts</h3>
+  {!!history.length&&<h3>Year openings, payment methods and selected day counts</h3>}
  {history.map(a=><p key={a.request}>{showDate(a.date)} · {a.kind} · {a.account} · {a.payment?j.payments.find(p=>p.id===a.payment)?.ref:money(BigInt(a.amount))} · {a.note}</p>)}
  </>}
  {tab==='New voucher'&&<form onSubmit={async e=>{

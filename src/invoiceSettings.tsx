@@ -25,7 +25,7 @@ export function InvoiceSettings({v,busy,send}:{v:View,busy:boolean,send:(cmd:Com
   finally{wait(false)}
  }
  return <article><h3>Invoice printing</h3>
- <p>Saved with your records and included in backups.</p>
+ 
  <form onSubmit={async e=>{e.preventDefault()
  if(await send('preferences',{invoice:x}))say('Invoice preferences saved.')
  }}>
