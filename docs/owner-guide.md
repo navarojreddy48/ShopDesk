@@ -36,11 +36,11 @@
 
 Open Cash book → Vouchers, choose the entry and select Reverse this voucher. Give a reason. ShopDesk posts an equal opposite entry and keeps the original. Then enter the correct voucher. For a collection or refund on a bill, open the bill and choose Reverse beside the entry. Reversals must fall in the same financial year.
 
-If cash was already counted for the date, ShopDesk asks why you are adding the entry. After your accountant finishes a period, set Books locked up to in Safety & settings.
+If cash was already counted for the date, ShopDesk asks why you are adding the entry. After your accountant finishes a period, set Books locked up to in Safety & settings. Locking a whole financial year also stops stock changes in that year, and a locked purchase bill cannot get a new GST review.
 
 ### After an update
 
-ShopDesk copies the database before the new version changes it. If the new version does not work for you, open Backups → Go back to an earlier version, then install the earlier version again. Entries made after the update are missing from that copy. The newer database is kept beside it.
+ShopDesk copies the database before the new version changes it. If the new version does not work for you, open Backups → Go back to an earlier version, then install the earlier version again. Entries made after the update are missing from that copy. The newer database is kept beside it. ShopDesk lists the last bill numbers you already used. From version 0.19.0 onward it continues after them once you confirm. Version 0.18.0 cannot, so write them down before using it.
 
 ### Recovery
 
@@ -141,4 +141,4 @@ These features apply to ShopDesk sales invoices. Imported archive copies and sup
 
 ### Checks
 
-Version 0.19.0 passed 159 automated tests, the screen workflow and the desktop runs. An earlier Electron run used an isolated workspace and verified logo upload, GST flags, preview, Excel and PDF export. Each single-item PDF had one page and a decodable QR for FR/1 and INR 2.00. No physical printer or live payment was tested.
+Version 0.19.1 passed 165 automated tests, the screen workflow and the desktop runs. An earlier Electron run used an isolated workspace and verified logo upload, GST flags, preview, Excel and PDF export. Each single-item PDF had one page and a decodable QR for FR/1 and INR 2.00. No physical printer or live payment was tested.

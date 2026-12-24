@@ -2,7 +2,7 @@
 
 ShopDesk is a Windows desktop billing application for agricultural retailers and wholesalers. A single owner can manage fertilizer, seed, pesticide and other product sales, receive purchases, track stock by batch, collect dues and review performance by financial year. Records are stored locally in SQLite.
 
-**Version 0.19.0.** Every document is marked as a test copy until the owner completes **Start official billing**, which records the accountant's approval. See the [release notes](docs/release-notes-0.19.0.md). GST checks run offline and do not establish registration, certify tax treatment or submit returns.
+**Version 0.19.1.** Every document is marked as a test copy until the owner completes **Start official billing**, which records the accountant's approval. See the [release notes](docs/release-notes-0.19.0.md). GST checks run offline and do not establish registration, certify tax treatment or submit returns.
 
 [Quick start](#quick-start) · [Feature guide](#feature-guide) · [Keyboard shortcuts](#keyboard-shortcuts) · [Owner guide](docs/owner-guide.md) · [Backup and recovery](#backup-and-recovery)
 
@@ -12,7 +12,7 @@ ShopDesk is a Windows desktop billing application for agricultural retailers and
 2. The installer is not code-signed. Windows can show **Windows protected your PC**. Continue only with a file you built or received directly, through **More info → Run anyway**.
 3. Open ShopDesk from the desktop or Start menu. It uses the existing records in `%APPDATA%\shopdesk`.
 
-To update, run the newer installer over the installed version. ShopDesk keeps a verified copy of the database before each version change, and refuses to change the database format without one. To go back, open **Backups → Go back to an earlier version**, then run the earlier installer. Entries made after the update are not in that copy.
+To update, run the newer installer over the installed version. ShopDesk keeps a verified copy of the database before each version change, and refuses to change the database format without one. To go back, open **Backups → Go back to an earlier version**, then run the earlier installer. Entries made after the update are not in that copy, so ShopDesk asks for the last printed bill numbers before the next bill.
 
 To sign the installer, set `CSC_LINK` to a code-signing certificate file and `CSC_KEY_PASSWORD` to its password before `npm run dist`. Never store either in the project. Uninstalling removes the program and keeps the records.
 
@@ -160,4 +160,4 @@ npm run smoke
 Remove-Item Env:SHOP_PRINT_TEST
 ```
 
-`npm test` runs 159 automated cases and a React workflow. `npm run smoke` drives the real desktop app through sales, purchases, year opening, locking, off-PC copies, official invoices, PDF sizes and going back after an update. `npm run dist` builds the installer and tests the packaged app. Physical printer output, live UPI settlement and a clean PC remain unverified.
+`npm test` runs 165 automated cases and a React workflow. `npm run smoke` drives the real desktop app through sales, purchases, year opening, locking, off-PC copies, official invoices, PDF sizes and going back after an update. `npm run dist` builds the installer and tests the packaged app. Physical printer output, live UPI settlement and a clean PC remain unverified.

@@ -19,6 +19,7 @@ import {carrySchema,carries} from './yearBooks'
 import {restoreCarries} from './yearOpening'
 import {exportSettings,importSettings,lastNumbers,portableSettings,raiseFloors,writeSetting} from './settings'
 import {accountNumber,billingRows,business,legacyDetails,legacyProfile,offsets,saveBases,writeDetails,year} from './profile'
+import {fiscalYear} from '../shared/settlement'
 import {manifest,inspectFolder,stage} from './sourceFiles'
 import {billCopies,copySchema,writeCopy} from './billCopies'
 export function upgrade(db:DatabaseSync){
@@ -34,6 +35,7 @@ export function upgrade(db:DatabaseSync){
  db.exec('COMMIT')
  }catch(e){db.exec('ROLLBACK');throw e}
 }
+const localDate=(d:Date)=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
 export function integrity(db:DatabaseSync){
  if(db.prepare('PRAGMA integrity_check').get()?.integrity_check!=='ok'||db.prepare('PRAGMA foreign_key_check').get())throw new Notice('Database integrity check failed. Stop editing and keep existing backups.')
 }
@@ -456,7 +458,10 @@ export class Recovery{
    for(const row of db.prepare('SELECT start FROM years').all())
     raiseFloors(db,Object.fromEntries(Object.entries(lastNumbers(db,Number(row.start))).map(([k,n])=>[row.start+'/'+k,n])))
    importSettings(db,s.settings)
-   writeSetting(db,'numbering',{since:new Date().toISOString(),years:s.years})
+   // Bills may also have been printed in a year that began after this backup was made.
+   const now=new Date(),since=now.toISOString(),years=new Set(s.years)
+   for(let y=fiscalYear(s.created.slice(0,10));y<=fiscalYear(localDate(now));y++)years.add(y)
+   writeSetting(db,'numbering',{since,years:[...years]})
    if(fresh){
     if(!newDigest||db.prepare('SELECT 1 FROM workspace').get())throw Error()
     db.prepare('INSERT INTO workspace VALUES(1,?,?,?)').run(s.shop,s.owner,newDigest)

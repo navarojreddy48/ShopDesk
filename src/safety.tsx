@@ -1,26 +1,29 @@
 import {useState} from 'react'
 import type {Command,View} from '../shared/types'
-import {billNumber} from '../shared/billing'
+import {billNumber,numberJump} from '../shared/billing'
 import {showDate} from '../shared/dates'
 import {yearName} from '../shared/yearOpening'
 type Props={v:View,busy:boolean,send:(cmd:Command,data?:unknown)=>Promise<boolean>}
 const names:Record<string,string>={FR:'Fertilizer retail',FW:'Fertilizer wholesale',PR:'Pesticide retail',PW:'Pesticide wholesale',SR:'Seed retail',SW:'Seed wholesale',OR:'Other retail',OW:'Other wholesale',CN:'Credit notes',RC:'Payment receipts',RF:'Refund receipts',VD:'Cancellations'}
 function Numbers({v,busy,send}:Props){
  const year=v.profile!.active!,x=v.preferences!.numbers!,bases=v.profile!.billing||{}
- const base=(k:string)=>bases[k]||0,[problem,warn]=useState('')
+ const base=(k:string)=>bases[k]||0,[problem,warn]=useState(''),[jump,ask]=useState('')
  const form=<form onSubmit={async e=>{
   e.preventDefault()
-  const f=new FormData(e.currentTarget),last:Record<string,number>={}
+  const f=new FormData(e.currentTarget),last:Record<string,number>={},big:string[]=[]
   for(const k of Object.keys(names)){
    const typed=Number(f.get('last'+k)),known=(x.last[k]||0)+base(k)
    if(!Number.isSafeInteger(typed)||typed<known)return warn(names[k]+' cannot be lower than '+known+', which ShopDesk has already used.')
    if(typed>known)last[k]=typed-base(k)
+   if(typed-known>numberJump)big.push(names[k]+' to '+typed)
   }
-  warn('');await send('numbers',{period:year,last})
+  warn('')
+  if(big.length&&f.get('sure')!==big.join())return ask(big.join())
+  ask('');await send('numbers',{period:year,last,...(big.length?{sure:true}:{})})
  }}><fieldset disabled={busy}><div className="fields numberFields">{Object.entries(names).map(([k,name])=><label key={k+(x.last[k]||0)}>{name} · {k}<input name={'last'+k} type="number" min={0} max={999999999} step={1} required defaultValue={(x.last[k]||0)+base(k)}/></label>)}</div>
- {problem&&<p role="alert">{problem}</p>}<div className="actions"><button>{x.confirm?'Confirm last printed numbers':'Save last printed numbers'}</button></div></fieldset></form>
+ {problem&&<p role="alert">{problem}</p>}{jump&&<><p role="alert">This skips more than {numberJump.toLocaleString('en-IN')} numbers: {jump}. Skipped numbers can never be used.</p><label className="checkline"><input key={jump} name="sure" type="checkbox" value={jump} required/>These numbers are correct</label></>}<div className="actions"><button>{x.confirm?'Confirm last printed numbers':'Save last printed numbers'}</button></div></fieldset></form>
  return <article><h3>Bill numbers · FY {yearName(year)}</h3>
- {x.confirm?<><p role="alert">A backup was restored. Look at your printed bills and enter the last number used in each series, so no number is issued twice. New bills are paused until you confirm.</p>{form}</>:
+ {x.confirm?<><p role="alert">Older records were put back. Look at your printed bills and enter the last number used in each series, so no number is issued twice. New bills are paused until you confirm.</p>{form}</>:
  <><p>Next numbers: {Object.keys(names).slice(0,8).filter(k=>x.last[k]||base(k)).map(k=>billNumber(bases,k,(x.last[k]||0)+1)).join(' · ')||'each series starts at 1'}. Numbers restart every April.</p>
  <details><summary>Skip numbers already used on paper</summary><p>Enter the last number printed in each series. ShopDesk continues after it. A number cannot be lowered.</p>{form}</details></>}</article>
 }

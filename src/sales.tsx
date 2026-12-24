@@ -41,7 +41,7 @@ export function SalesDesk(props:Props){
  useRecordScroll(!!chosen)
  if(!history&&v.originalError&&!v.profile?.billing)return <article>Legacy invoice numbers unavailable. Check the archive before posting a sale.</article>
  if(!v.profile!.active)return <article>Select a financial year under Business first.</article>
- if(!history&&v.preferences?.numbers?.confirm)return <article><h3>Confirm bill numbers first</h3><p>A backup was restored. Enter the last printed bill numbers in Safety & settings, under Business Management, so no number is issued twice.</p></article>
+ if(!history&&v.preferences?.numbers?.confirm)return <article><h3>Confirm bill numbers first</h3><p>Older records were put back. Enter the last printed bill numbers in Safety & settings, under Business Management, so no number is issued twice.</p></article>
  const one=v.sales!.find(s=>s.draft.request===chosen)
  if(one)return <><button className="secondary" onClick={()=>pick('')}>{history?'Back to invoices':'New sale'}</button><FollowUp {...props} s={one}><Copy key={one.number} net={account(one,v.settlements!).net} autoPrint={printing} s={one} status={account(one,v.settlements!).status}/></FollowUp></>
  const crossing=props.returns&&!!v.yearPlan?.revision&&!!window.priorEntries

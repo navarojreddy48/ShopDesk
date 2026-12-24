@@ -57,6 +57,10 @@ async function run(){
 
  // Official billing
  await click('Business');await p.locator('[name=printBank]').check();await click('Save invoice preferences');await see('Settings saved');await home()
+ await click('Start official billing');await see('Choose a backup drive that is not on the same disk as ShopDesk.');await app.close()
+ // This PC has one disk, so record the test folder as a separate drive.
+ {const d=new DatabaseSync(path.join(tmp,'workspace.sqlite'));d.exec("UPDATE app_settings SET data=json_set(data,'$.sameDisk',json('false')) WHERE name='offsite'");d.close()}
+ p=await launch();const signIn=async()=>{await see('Welcome back');await fill('name','owner');await fill('password',pass);await click('Sign in');await click('Continue to System')};await signIn()
  await click('Start official billing');await see('Everything ShopDesk can check is ready.');await shot('official')
  for(const box of await p.locator('[name^="check."]').all())await box.check()
  await fill('accountant','Sample Accountant');await fill('approved',day());await fill('officialOwner',pass);await click('Start official billing');await see('Official billing is on');await home()
@@ -91,7 +95,11 @@ async function run(){
  await click('Backups');await p.getByText('Go back to an earlier version').click();await fill('rollbackOwner','wrong');await fill('goBack','GO BACK');await click('Put this copy back');await see('Check your username and password.');assert.equal(count(),3)
  await shot('rollback');const closed=app.waitForEvent('close');await fill('rollbackOwner',pass);await click('Put this copy back').catch(()=>{});await closed
  assert.equal(count(),2);assert.ok(fs.readdirSync(tmp).some(f=>f.startsWith('workspace.sqlite.replaced-')))
- p=await launch();await see('Welcome back')
+ p=await launch();await signIn()
+ // Three bills were printed, so billing waits and numbers continue after the third
+ await click('Safety & settings');await see('New bills are paused until you confirm.');assert.equal(await p.locator('[name=lastFR]').inputValue(),'3')
+ await p.locator('[name=lastFR]').fill('30000');await click('Confirm last printed numbers');await see('This skips more than 1,000 numbers: Fertilizer retail to 30000.');await shot('numbers')
+ await p.locator('[name=lastFR]').fill('3');await p.locator('[name=sure]').check();await click('Confirm last printed numbers');await see(/Next numbers: FR.*4/);await app.close()
  console.log('PASS openings, background backup, off-PC copy, Windows lock, official invoice, PDF sizes, support file and rollback')
 }
 run().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{if(app)await app.close().catch(()=>{});if(path.dirname(tmp)===os.tmpdir()&&path.basename(tmp).startsWith('shopdesk-test-'))fs.rmSync(tmp,{recursive:true,force:true,maxRetries:3})})

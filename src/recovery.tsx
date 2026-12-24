@@ -14,7 +14,7 @@ export function BackupNotice({v,go}:{v:View,go:(tab:string)=>void}){
 // Only problems the owner can act on are shown, most urgent first.
 export function SafetyNotice({v,go}:{v:View,go:(tab:string)=>void}){
  const p=v.preferences,x=p?.offsite,out:[string,string,string][]=[]
- if(p?.numbers?.confirm)out.push(['A backup was restored. Confirm the last printed bill numbers before billing.','Confirm numbers','Safety & settings'])
+ if(p?.numbers?.confirm)out.push(['Older records were put back. Confirm the last printed bill numbers before billing.','Confirm numbers','Safety & settings'])
  if(v.backupLock?.state==='ready'){
   if(!x)out.push(['All backups are on this PC. A disk failure or theft would lose them with your records.','Choose a USB drive','Backups'])
   else if(x.failed||x.missed)out.push([(x.failed||'The daily off-PC copy was missed.')+' Connect the backup drive.','Open Backups','Backups'])

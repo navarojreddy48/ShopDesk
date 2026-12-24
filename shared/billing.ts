@@ -8,6 +8,7 @@ export function seriesBases(refs:Iterable<string>){
  }
  return bases
 }
+export const numberJump=1000
 export function billNumber(bases:Record<string,number>,series:string,seq:number){
  return series+'/'+((bases[series]||0)+seq)
 }

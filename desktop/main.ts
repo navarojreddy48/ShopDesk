@@ -164,8 +164,8 @@ else app.whenReady().then(async()=>{
   const {view}=db.dispatch('status')
   db.close();store=undefined
   try{
-   const aside=goBack(workspace,a!.file!)
-   dialog.showMessageBoxSync(win,{type:'info',title:'ShopDesk',message:'The earlier database is back in place.',detail:'ShopDesk will now close. Install the earlier ShopDesk version before opening it again.\n\nThe newer database was kept as:\n'+aside})
+   const {aside,kept,shown}=goBack(workspace,a!.file!)
+   dialog.showMessageBoxSync(win,{type:'info',title:'ShopDesk',message:'The earlier database is back in place.',detail:'ShopDesk will now close. Install the earlier ShopDesk version before opening it again.\n\nThe newer database was kept as:\n'+aside+(shown.length?'\n\nLast numbers already used:\n'+shown.join('\n')+(kept?'\nShopDesk will continue after these.':'\nWrite these down. The earlier version may repeat them, so do not issue a bill with a number at or below these.'):'')})
   }catch(e){
    log('rollback',e)
    dialog.showErrorBox('ShopDesk','The earlier database could not be put back. Your current records were not changed.')

@@ -217,7 +217,7 @@ test('a verified copy is kept before each version change and can be put back',t=
  s.db.close();s.open('A','0.19.0');v=s.login();assert.equal(v.preferences.upgrades.length,1)
  s.db.close();s.open('A','0.20.0');v=s.login();assert.deepEqual(v.preferences.upgrades.map(u=>u.from),['0.19.0','earlier'])
  ok('sale',sale());const file=v.preferences.upgrades.at(-1).file;assert.throws(()=>s.db.confirmOwner('wrong'));s.db.confirmOwner(password);s.db.close()
- assert.throws(()=>goBack(s.file,'../'+file));const aside=goBack(s.file,file)
+ assert.throws(()=>goBack(s.file,'../'+file));const {aside}=goBack(s.file,file)
  {const d=new DatabaseSync(s.file,{readOnly:true});assert.equal(d.prepare('PRAGMA user_version').get().user_version,11);assert.equal(d.prepare('SELECT count(*) n FROM sales').get().n,1);d.close()}
  {const d=new DatabaseSync(aside,{readOnly:true});assert.equal(d.prepare('SELECT count(*) n FROM sales').get().n,2);d.close()}
  // A damaged copy never replaces the working database.
@@ -270,4 +270,52 @@ test('the support file holds no customer data',t=>{
  for(const secret of ['Party','CUST','Demo Shop','Test Street','36AAPFU','someone','Item A','10500','105.00'])assert.ok(!text.includes(secret),secret)
  assert.match(text,/integrity ok/);assert.match(text,/sales 1/);assert.match(text,/Disk encryption on/)
  assert.deepEqual(['1','2','3','0',''].map(readEncryption),['on','off','on','unknown','unknown'])
+})
+
+test('locked books refuse stock and GST changes that belong to the locked period',t=>{
+ const s=setup(t),{ok,no}=s
+ ok('purchase',{directBill:true,period:2026,party:2,kind:'Bill',ref:'B1',date:'2026-06-01',request:randomUUID(),note:'',lines:[{lot:1,source:null,quantity:'10',amount:'105'}]})
+ const review={request:randomUUID(),period:2026,document:1,revision:0,gstin:'',books:{base:10000,cg:250,sg:250,ig:0},portal:null,note:'Checked'}
+ const move=()=>({lot:1,period:2026,kind:'Decrease',quantity:'1',reason:'Damaged',request:randomUUID()})
+ ok('books',{password,through:'2026-06-30'})
+ no('tax',review,/locked/);ok('move',move())
+ s.day='2027-05-01';ok('books',{password,through:'2027-03-31'})
+ no('move',move(),/locked/);no('move',{kind:'Count',period:2026,reason:'Late',rows:[{lot:1,expected:59000,actual:'50',request:randomUUID()}]},/locked/)
+ ok('books',{password,through:''});ok('tax',review);ok('move',move())
+})
+test('a year that began after the restored backup also waits for its last numbers',t=>{
+ const s=setup(t),{ok,no}=s
+ ok('backup');const file=s.db.recovery.list()[0],real=Date
+ // The backup is from 2026-27 and is restored in May 2027.
+ global.Date=class extends real{constructor(...a){super(...(a.length?a:['2027-05-02T10:00:00']))}static now(){return new real('2027-05-02T10:00:00').getTime()}}
+ try{s.day='2027-05-02';s.restore(file)}finally{global.Date=real}
+ const v=ok('year',{start:2027});assert.equal(v.preferences.numbers.confirm,true)
+ const next=()=>sale({period:2027,date:'2027-05-02',allowShortage:true})
+ no('sale',next(),/last printed/)
+ ok('numbers',{period:2027,last:{FR:41}});assert.equal(ok('sale',next()).sales[0].seq,42)
+})
+test('going back to an earlier database never repeats printed numbers',t=>{
+ const s=setup(t),{ok,no}=s
+ ok('sale',sale());s.db.close();s.open('A','0.19.0');s.login();const file=ok('status').preferences.upgrades[0].file
+ ok('sale',sale());ok('sale',sale());s.db.close()
+ const r=goBack(s.file,file);assert.equal(r.kept,true);assert.match(r.shown.join(),/FR\/.*3/)
+ s.open('A','0.19.0');const v=s.login();assert.equal(v.sales.length,1);assert.equal(v.preferences.numbers.confirm,true)
+ no('sale',sale(),/last printed/);no('numbers',{period:2026,last:{FR:2}},/lower/)
+ ok('numbers',{period:2026,last:{}});assert.deepEqual(ok('sale',sale()).sales.map(x=>x.seq).sort(),[1,4])
+})
+test('returning to a version without number limits shows them and asks again after the next upgrade',t=>{
+ const s=setup(t),{ok}=s
+ ok('sale',sale());s.db.db.exec('DROP TABLE app_settings; DROP TABLE secret_key; PRAGMA user_version=11');s.db.close()
+ s.open('A','0.19.0');s.login();const file=ok('status').preferences.upgrades[0].file;assert.equal(ok('status').preferences.numbers.confirm,false)
+ ok('sale',sale());s.db.close();const r=goBack(s.file,file);assert.equal(r.kept,false);assert.match(r.shown.join(),/FR\/.*2/)
+ s.open('A','0.19.0');assert.equal(s.login().preferences.numbers.confirm,true)
+})
+test('a mistyped last number cannot skip a series by accident',t=>{
+ const {ok,no}=setup(t)
+ no('numbers',{period:2026,last:{FR:99999}},/skip/);ok('numbers',{period:2026,last:{FR:1000}})
+ ok('numbers',{period:2026,last:{FR:5000},sure:true});assert.equal(ok('sale',sale()).sales[0].seq,5001)
+})
+test('official billing does not accept an off-PC copy on the same disk',()=>{
+ const view=sameDisk=>({profile:{gstin:'36AAPFU0939F1ZV',address:'x'},backupLock:{state:'ready'},preferences:{offsite:{folder:'D:/x',sameDisk,last:new Date().toISOString()}}})
+ assert.match(officialProblems(view(true)).join(),/same disk/);assert.ok(!officialProblems(view(false)).join().includes('disk'));assert.ok(!officialProblems(view(null)).join().includes('disk'))
 })

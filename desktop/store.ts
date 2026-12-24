@@ -2,6 +2,7 @@ import {collect} from './collections'
 import {priorClosing} from './closing'
 import {hsnMarker,hsnChanges,applyHsn} from './hsn'
 import {masters,migrateMaster,writeMaster,related,saveDetail} from './master'
+import {numberJump} from '../shared/billing'
 import {officialProblems,ownerChecks} from '../shared/official'
 import {reviews,postTax,migrateTax} from './tax'
 import {cashEntries,postCash,migrateCash} from './cash'
@@ -28,7 +29,7 @@ import {available} from '../shared/master'
 import {backupPasswordProblem} from '../shared/backupPassword'
 import {futureDate} from '../shared/entryChecks'
 import {readSetting,writeSetting,settingsTable,lastNumbers,raiseFloors,portableSettings} from './settings'
-import {copyBeforeUpgrade,upgradeCopies} from './upgrades'
+import {copyBeforeUpgrade,returnedBefore,upgradeCopies} from './upgrades'
 import {checkEntryDate,entryDates} from './entryGuard'
 import {copiedToday} from './offsite'
 const schema=12
@@ -62,6 +63,10 @@ export class Store{
   if(version<2)this.createWorkspace(version)
   for(let step=Math.max(version,2);step<schema;step++)migrations[step](this.db)
   this.db.exec(optionalTables+settingsTable)
+  if(version>2&&version<12&&path!==':memory:'&&returnedBefore(path)){
+   const years=this.db.prepare('SELECT start FROM years').all().map(r=>Number(r.start))
+   if(years.length)writeSetting(this.db,'numbering',{since:new Date().toISOString(),years})
+  }
   if(this.appVersion)writeSetting(this.db,'version',this.appVersion)
  }
  // An upgrade that changes the database never starts without a verified copy. A failed copy for an ordinary update is only reported.
@@ -322,11 +327,13 @@ export class Store{
      this.audit(a.through?'Books locked through '+a.through:'Books unlocked');break
     }
     case 'numbers':{
-     const a=z.strictObject({period:year,last:z.record(z.string().regex(/^([FPSO][RW]|VD|CN|RC|RF)$/),z.number().int().min(0).max(999999))}).parse(input)
+     const a=z.strictObject({period:year,last:z.record(z.string().regex(/^([FPSO][RW]|VD|CN|RC|RF)$/),z.number().int().min(0).max(999999)),sure:z.boolean().optional()}).parse(input)
      const waiting=readSetting(this.db,'numbering')
      if(a.period!==profile(this.db).active)throw new Notice('Check financial year.')
      const known=lastNumbers(this.db,a.period)
      for(const [k,n] of Object.entries(a.last))if(n<(known[k]||0))throw new Notice('A last number cannot be lower than one already used.')
+     // A skipped number can never be used again, so a mistyped digit must not pass unnoticed.
+     if(!a.sure&&Object.entries(a.last).some(([k,n])=>n-(known[k]||0)>numberJump))throw new Notice('A series would skip more than '+numberJump+' numbers. Check the number, then confirm the skip.')
      raiseFloors(this.db,Object.fromEntries(Object.entries(a.last).map(([k,n])=>[a.period+'/'+k,n])))
      const years=waiting?.years.filter(y=>y!==a.period)||[]
      writeSetting(this.db,'numbering',years.length?{since:waiting!.since,years}:undefined)
