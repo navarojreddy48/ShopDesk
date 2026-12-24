@@ -137,7 +137,7 @@ Open a ShopDesk sales invoice, select language and paper if needed, and press Ct
 
 Retail bills (FR, PR, SR and OR) print on the upper half of an A4 sheet, with a cut line across the middle. Under **Other half of the sheet** you can leave the lower half empty, print on the lower half of a sheet you have already used, add the shop copy, or add another retail bill. In the printer window choose A4 and a scale of 100% or Actual size. Do not choose Fit to page, because it moves the cut line.
 
-A bill that is too long for half a page prints on full A4 instead. ShopDesk tells you when this happens and never shrinks or cuts the bill. About three to five items fit, depending on the charges, the payment code and the length of the names.
+A bill that is too long for half a page prints on full A4 instead. ShopDesk tells you when this happens and never cuts a bill. Six items fit, also with discounts, freight, hamali, part payment and bank details, in English and Telugu. When a bill needs the room, ShopDesk sets it closer in steps, from 9 point type down to 7 point. Short bills keep the normal size.
 
 ### Shop contact numbers
 
@@ -161,4 +161,4 @@ These features apply to ShopDesk sales invoices. Imported archive copies and sup
 
 ### Checks
 
-Version 0.20.2 passed 171 automated tests, the screen workflow and the desktop runs. An earlier Electron run used an isolated workspace and verified logo upload, GST flags, preview, Excel and PDF export. Each single-item PDF had one page. No physical printer or live payment was tested.
+Version 0.20.3 passed 171 automated tests, the screen workflow and the desktop runs. An earlier Electron run used an isolated workspace and verified logo upload, GST flags, preview, Excel and PDF export. Each single-item PDF had one page. No physical printer or live payment was tested.

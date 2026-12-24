@@ -24,9 +24,9 @@ async function run(){
  await fill('shop','Demo Agro Centre');await fill('name','owner');await fill('password',pass);await fill('confirm',pass);await click('Create workspace');await see('Select Financial Year');await click('Continue to System')
  const year=await p.evaluate(async()=>(await window.desk.status()).view.profile.active),id=()=>crypto.randomUUID()
  await seed([['business',{shop:'Demo Agro Centre',address:'12 Market Road, Demo Town 500001',gstin:'36AAPFU0939F1ZW',phone:'0000000001',account:'001122334455',details:{alternate:'0000000002',fertilizer:'FL/2026/114',wholesale:'',pesticide:'',seed:'',cotton:'',bank:'Demo Bank',branch:'Market Road',ifsc:'DEMO0000001'}}],
-  ...[['A','Urea 45 kg','3102','5.00'],['B','DAP 50 kg','3105','5.00'],['C','Micronutrient mix','2833','18.00'],['D','Unlisted item','','5.00']].map(([sku,name,hsn,gst])=>['product',{sku,name,category:'Fertilizer',technical:'',manufacturer:'',hsn,unit:'bag',barcode:'',buy:'80',sell:'105',minimum:'0',extra:{gst}}]),
-  ['lot',{product:1,number:'GOOD',made:'',expiry:day(300)}],['lot',{product:1,number:'OLD',made:'',expiry:day(-1)}],['lot',{product:2,number:'D1',made:'',expiry:''}],['lot',{product:3,number:'M1',made:'',expiry:''}],
-  ...[1,2,3,4].map(lot=>['move',{lot,period:year,kind:'Opening',quantity:'50',reason:'Count',request:id()}]),
+  ...[['A','Urea 45 kg','3102','5.00'],['B','DAP 50 kg','3105','5.00'],['C','Micronutrient mix','2833','18.00'],['D','Unlisted item','','5.00'],['E','Water soluble fertilizer 19-19-19, 25 kg','3105','5.00'],['F','Zinc sulphate 10 kg','2833','18.00'],['G','Potash 50 kg','3104','5.00']].map(([sku,name,hsn,gst])=>['product',{sku,name,category:'Fertilizer',technical:'',manufacturer:'',hsn,unit:'bag',barcode:'',buy:'80',sell:'105',minimum:'0',extra:{gst}}]),
+  ['lot',{product:1,number:'GOOD',made:'',expiry:day(300)}],['lot',{product:1,number:'OLD',made:'',expiry:day(-1)}],['lot',{product:2,number:'D1',made:'',expiry:''}],['lot',{product:3,number:'M1',made:'',expiry:''}],...[5,6,7].map(product=>['lot',{product,number:'LOT-2026-'+product,made:'',expiry:day(300)}]),
+  ...[1,2,3,4,5,6,7].map(lot=>['move',{lot,period:year,kind:'Opening',quantity:'50',reason:'Count',request:id()}]),
   ...[['CUST','Ramesh Demo','Customer'],['SUP','Supplier Demo','Supplier']].map(([code,name,kind])=>['party',{code,name,kind,phone:'',village:'Demo Town',mandal:'',address:'',gstin:'',credit:'',extra:{}}])])
  await p.reload();await see('Select Financial Year');await click('Continue to System')
  await see('Your backups open with your sign-in password.');await shot('dashboard-notices')
@@ -88,6 +88,18 @@ async function run(){
  await p.locator('[name=otherHalf]').selectOption('');await p.locator('.billBrand h2').first().evaluate(x=>{x.style.paddingTop='90mm'});await see('This bill is too long for half a page, so it prints on full A4.')
  await p.locator('[name=paper]').selectOption('A4');await p.locator('[name=invoiceCopy]').selectOption('both')
  {const bytes=Buffer.from(await p.evaluate(async()=>[...await window.printPreview()]));if(samples)fs.writeFileSync(path.join(samples,'invoice-both.pdf'),bytes);assert.equal(bytes.toString('latin1').match(/\/Type\s*\/Page\b/g).length,2)}
+ await home()
+ // Six items with discounts, freight, hamali and part payment stay on half a page in both languages.
+ const six=[[1,'5.00'],[3,'5.00'],[4,'18.00'],[5,'5.00'],[6,'18.00'],[7,'5.00']].map(([lot,gst])=>({lot,quantity:'2',rate:'1350.50',discount:'50',gst}))
+ await seed([['sale',{period:year,date:day(),series:'FR',party:1,tax:'Local',inclusive:true,place:'36 Telangana',round:true,discount:'25',cash:'2000',upi:'0',card:'0',hamali:'60',freight:'250',request:id(),lines:six}]])
+ await p.reload();await see('Select Financial Year');await click('Continue to System');await click('View Sales');await p.locator('button',{hasText:/^Open$/}).first().click();await p.locator('.billTitle').waitFor()
+ await p.locator('[name=paper]').selectOption('Half')
+ for(const language of ['en','te']){
+  await p.locator('[name=invoiceLanguage]').selectOption(language);await p.waitForTimeout(300)
+  assert.equal(await p.locator('.halfPage .slot .saleScroll tbody tr').count(),6,language)
+  assert.ok(await p.evaluate(()=>[...document.querySelectorAll('.slot')].every(x=>x.scrollHeight<=x.clientHeight&&x.scrollWidth<=x.clientWidth)),language)
+  const bytes=Buffer.from(await p.evaluate(async()=>[...await window.printPreview()]));if(samples)fs.writeFileSync(path.join(samples,'six-'+language+'.pdf'),bytes);assert.equal(bytes.toString('latin1').match(/\/Type\s*\/Page\b/g).length,1)
+ }
  await home();await click('GST reports');await see('saved before official billing started: 1.');await click('HSN & rates');await see('HSN missing');await shot('rates');await home()
 
  // Support file and safety screen
@@ -100,16 +112,16 @@ async function run(){
  const file=path.join(tmp,'workspace.sqlite'),count=()=>{const d=new DatabaseSync(file,{readOnly:true});try{return d.prepare('SELECT count(*) AS n FROM sales').get().n}finally{d.close()}}
  {const d=new DatabaseSync(file);d.exec("UPDATE app_settings SET data='\"0.18.9\"' WHERE name='version'");d.close()}
  p=await launch();await see('Welcome back');await fill('name','owner');await fill('password',pass);await click('Sign in');await click('Continue to System')
- await click('Fertilizer Sale Retail');await fill('saleItem','DAP');await p.locator('#stockResults [role=option]').first().click();await click('+ Add Item');await click('Save Invoice');await click('Confirm sale');await p.locator('.billTitle').waitFor();await home();assert.equal(count(),3)
+ await click('Fertilizer Sale Retail');await fill('saleItem','DAP');await p.locator('#stockResults [role=option]').first().click();await click('+ Add Item');await click('Save Invoice');await click('Confirm sale');await p.locator('.billTitle').waitFor();await home();assert.equal(count(),4)
  await app.evaluate(({dialog})=>{dialog.showMessageBoxSync=()=>0})
- await click('Backups');await p.getByText('Go back to an earlier version').click();await fill('rollbackOwner','wrong');await fill('goBack','GO BACK');await click('Put this copy back');await see('Check your username and password.');assert.equal(count(),3)
+ await click('Backups');await p.getByText('Go back to an earlier version').click();await fill('rollbackOwner','wrong');await fill('goBack','GO BACK');await click('Put this copy back');await see('Check your username and password.');assert.equal(count(),4)
  await shot('rollback');const closed=app.waitForEvent('close');await fill('rollbackOwner',pass);await click('Put this copy back').catch(()=>{});await closed
- assert.equal(count(),2);assert.ok(fs.readdirSync(tmp).some(f=>f.startsWith('workspace.sqlite.replaced-')))
+ assert.equal(count(),3);assert.ok(fs.readdirSync(tmp).some(f=>f.startsWith('workspace.sqlite.replaced-')))
  p=await launch();await signIn()
- // Three bills were printed, so billing waits and numbers continue after the third
- await click('Safety & settings');await see('New bills are paused until you confirm.');assert.equal(await p.locator('[name=lastFR]').inputValue(),'3')
+ // Four bills were printed, so billing waits and numbers continue after the fourth
+ await click('Safety & settings');await see('New bills are paused until you confirm.');assert.equal(await p.locator('[name=lastFR]').inputValue(),'4')
  await p.locator('[name=lastFR]').fill('30000');await click('Confirm last printed numbers');await see('This skips more than 1,000 numbers: Fertilizer retail to 30000.');await shot('numbers')
- await p.locator('[name=lastFR]').fill('3');await p.locator('[name=sure]').check();await click('Confirm last printed numbers');await see(/Next numbers: FR.*4/);await app.close()
+ await p.locator('[name=lastFR]').fill('4');await p.locator('[name=sure]').check();await click('Confirm last printed numbers');await see(/Next numbers: FR.*5/);await app.close()
  console.log('PASS openings, background backup, off-PC copy, Windows lock, official invoice, PDF sizes, support file and rollback')
 }
 run().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{if(app)await app.close().catch(()=>{});if(path.dirname(tmp)===os.tmpdir()&&path.basename(tmp).startsWith('shopdesk-test-'))fs.rmSync(tmp,{recursive:true,force:true,maxRetries:3})})
