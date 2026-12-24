@@ -8,7 +8,8 @@ import {useEntryDraft} from './drafts'
 import {PreviousBalance} from './previousBalance'
 import {supplierAccount} from '../shared/payables'
 import {EntryKeys} from './entryKeys'
-import {remainingLayers,allocate,printedBatch,noBatch} from '../shared/stockFlow'
+import {remainingLayers,allocate,printedBatch,noBatch,batchLabel,plainStock} from '../shared/stockFlow'
+import {batchDates} from './batchDates'
 import {LocalCopy} from './localCopy'
 import {billNumber} from '../shared/billing'
 import {licenceFor,officialSaleIssue} from '../shared/official'
@@ -32,7 +33,7 @@ function blank(v:View):Draft{
  const period=v.profile!.active!,t=new Date()
  const today=[t.getFullYear(),String(t.getMonth()+1).padStart(2,'0'),String(t.getDate()).padStart(2,'0')].join('-')
  const category=v.inventory!.products[0]?.category||'Fertilizer'
- return {period,date:today>=period+'-04-01'&&today<=(period+1)+'-03-31'?today:'',series:seriesFor(category)+'R',party:null,tax:'Local',inclusive:true,place:localPlace(v.profile!.gstin),round:true,discount:'0',cash:'0',upi:'0',card:'0',lines:[],request:crypto.randomUUID()}
+ return {period,date:today>=period+'-04-01'&&today<=(period+1)+'-03-31'?today:'',series:seriesFor(category)+'R',party:null,tax:'Local',inclusive:true,place:localPlace(v.profile!.gstin),round:true,discount:'0',cash:'0',upi:'0',card:'0',lines:[],allowShortage:true,request:crypto.randomUUID()}
 }
 export function SalesDesk(props:Props){
  const {v,history}=props
@@ -73,7 +74,7 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
  for(const m of stock.moves)balances.set(m.lot,(balances.get(m.lot)||0)+(m.kind==='Decrease'?-m.quantity:m.quantity))
  if(editing)for(const l of editing.draft.lines)balances.set(l.lot,(balances.get(l.lot)||0)+Math.round(Number(l.quantity)*1000))
  const lots=stock.lots.map(b=>({...b,p:stock.products.find(p=>p.id===b.product)!,qty:(balances.get(b.id)||0)/1000}))
- const known=new Set(lots.filter(l=>l.number===noBatch).map(l=>l.product))
+ const known=new Set(lots.filter(plainStock).map(l=>l.product))
  if(d.allowShortage)for(const p of stock.products)if(!known.has(p.id))lots.push({p,id:-p.id,product:p.id,number:noBatch,made:'',expiry:'',qty:0})
  const itemStock=new Map<number,number>()
  for(const b of lots)itemStock.set(b.product,(itemStock.get(b.product)||0)+Math.round(b.qty*1000))
@@ -107,7 +108,7 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
  const [manual,setManual]=useState(false)
  const eligibleLots=batches.filter(usable)
  const availableUnits=Math.min(eligibleLots.reduce((sum,b)=>sum+Math.round(b.qty*1000),0),(itemStock.get(product)||0)-d.lines.reduce((sum,l)=>sum+(batches.some(b=>b.id===l.lot)?Math.round(+l.quantity*1000):0),0))
- const fallback=batches.find(b=>selectable(b)&&b.number===noBatch)??batches.find(selectable)
+ const fallback=batches.find(b=>selectable(b)&&plainStock(b))??batches.find(selectable)
  const defaults=(id:number)=>v.masters!.details.find(x=>x.kind==='product'&&x.id===id)?.data
  const [pending,stage]=useState<Draft['lines'][number]>(),[searching,showMatches]=useState(false),[cursor,highlight]=useState(-1)
  const keys=['cash','upi','card','credit'] as const
@@ -125,7 +126,7 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
  const picked=stock.products.find(p=>p.id===product)
  function selectItem(b:typeof available[number]){
   const choices=b.group.filter(usable)
-  const first=choices[0]||b.group.find(x=>selectable(x)&&x.number===noBatch)||b.group.find(selectable)
+  const first=choices[0]||b.group.find(x=>selectable(x)&&plainStock(x))||b.group.find(selectable)
   setManual(false);pickProduct(b.product);stage(first?preview(first.id):undefined)
   search('');closeItems();warn('')
   queueMicrotask(()=>input.current?.form?.querySelector<HTMLElement>(first?'[name=addquantity]':'[name=saleBatch]')?.focus())
@@ -140,7 +141,7 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
   if(!parts)return warn('Check the batch and sale date.')
   if(covered<units){
    const target=manual?batches.find(b=>b.id===id):fallback
-   if(!d.allowShortage||!target||!selectable(target))return warn('Insufficient stock. Enable sale before receipt or reduce quantity.')
+   if(!d.allowShortage||!target||!selectable(target))return warn('Insufficient stock. Tick Allow negative stock or reduce quantity.')
    parts.set(target.id,(parts.get(target.id)||0)+units-covered)
   }
   update({lines:[...d.lines,...Array.from(parts,([lot,n])=>({...pending,lot,quantity:String(n/1000)}))]})
@@ -396,11 +397,11 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
  {!review&&<article><div className="customerHead itemHead"><h3>Add Items</h3><label className="checkline"><input type="checkbox" name="allowShortage" checked={!!d.allowShortage} disabled={d.lines.some(l=>l.lot<0)} onChange={e=>{const enabled=e.target.checked
  if(!enabled&&staged&&!usable(staged)){stage(undefined);pickProduct(0)}
  if(enabled&&picked&&!pending){
-  const next=batches.find(b=>dated(b)&&b.number===noBatch)
+  const next=batches.find(b=>dated(b)&&plainStock(b))
   if(next)stage(preview(next.id))
   else if(!known.has(picked.id))stage({lot:-picked.id,rate:d.series.endsWith('W')&&defaults(picked.id)?.wholesale||String(picked.sell/1000),gst:defaults(picked.id)?.gst||'',quantity:'1',discount:'0'})
  }
- update({allowShortage:enabled})}}/>Allow sale before stock receipt</label></div>
+ update({allowShortage:enabled})}}/>Allow negative stock</label></div>
  <div className="entryGrid saleFields itemColumns">
  <div className="nameLookup"><label>Product<input ref={input} name="saleItem" autoComplete="off" role="combobox" aria-autocomplete="list"
  aria-expanded={itemsOpen&&!!available.length} aria-controls={itemsOpen&&available.length?'stockResults':undefined}
@@ -432,7 +433,7 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
   setManual(!!e.target.value);stage(choice?{...preview(choice),...(pending?{quantity:pending.quantity,rate:pending.rate}:{})}:undefined)
  }}>
  <option value="" aria-label="Automatic allocation">{eligibleLots.length>1?'Automatic · oldest first':''}</option>
- {batches.map(b=><option key={b.id} value={b.id} disabled={!selectable(b)} aria-label={(printedBatch(b.number)||'Unnumbered stock')+(expired(b)?' expired':'')}>{printedBatch(b.number)}{expired(b)?' · expired':''}</option>)}</select></label>
+ {batches.map(b=><option key={b.id} value={b.id} disabled={!selectable(b)}>{[batchLabel(b.number),!printedBatch(b.number)&&batchDates(b)].filter(Boolean).join(' · ')}{expired(b)?' · expired':''}</option>)}</select></label>
  <label>{staged&&staged.qty<0?'Shortage':'On hand'}<input name="saleOnHand" readOnly value={picked?((manual||eligibleLots.length<=1)&&staged?Math.abs(staged.qty):Math.max(0,availableUnits/1000))+' '+picked.unit:''}/></label>
  <label>Mfg<input name="saleMade" readOnly value={staged?.made?.split('-').reverse().join('-')||''}/></label>
  <label>Exp<input name="saleExpiry" readOnly value={staged?.expiry?.split('-').reverse().join('-')||''}/></label>
@@ -445,7 +446,7 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
  {picked&&pending&&estimate&&belowCost(costRate(picked),pending.quantity,pending.gst,estimate.base)&&<p className="billCaution" role="status">Below purchase cost · Check the selling rate before adding this item.</p>}
  {showProfit&&picked&&pending&&estimate&&<div className="profitPreview">Selected item · <Profit value={estimateProfit(pending,estimate.base,costRate(picked))}/></div>}
  {picked&&batches.some(b=>b.qty>0&&expired(b))&&<p className="warn">Expired stock of this item cannot be sold. Return it to the supplier or write it off in Inventory.</p>}
- {picked&&!batches.some(selectable)&&<p>No eligible stock. Enable sale before stock receipt to continue.</p>}
+ {picked&&!batches.some(selectable)&&<p>No eligible stock. Tick Allow negative stock to continue.</p>}
  {picked&&!defaults(picked.id)?.gst&&<p role="alert">Enter the GST rate in Products before adding this item. Use 0 for a verified zero rate.</p>}
  {pending&&!(Number(pending.rate)>0)&&<p className="warn">This item has no positive selling rate. Enter the verified rate before adding it.</p>}
  {!available.length&&<p>No more matching batches. Check the selected series and available inventory.</p>}
@@ -456,7 +457,7 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
  {d.lines.map((l,i)=>{
  const b=lots.find(b=>b.id===l.lot)!,x=r?.lines[i]
  const cell=(k:'quantity'|'rate'|'discount'|'gst')=><td><input type="number" aria-label={k+' '+(i+1)} name={k+i} readOnly={k==='gst'} min={k==='quantity'||k==='rate'?'0.001':'0'} step={k==='quantity'||k==='rate'?'0.001':'0.01'} max={k==='quantity'&&!d.allowShortage?b.qty:k==='gst'?100:undefined} required value={l[k]} onChange={e=>line(i,{[k]:e.target.value})}/>{k==='rate'&&<PreviousRate price={rates.get(b.product)}/>}</td>
- return <tr key={l.lot}><td>{b.p.name}{estimates[i]&&estimates[i]!.cost>estimates[i]!.base&&<small className="warn">Below cost</small>}{showProfit&&x&&<Profit value={estimates[i]}/>}{+l.quantity>b.qty&&<small className="warn">Shortage {Math.round((+l.quantity-b.qty)*1000)/1000} {b.p.unit} after sale</small>}</td><td>{printedBatch(b.number)}</td><td>{b.qty} {b.p.unit}</td><td>{b.made.split('-').reverse().join('-')}</td><td>{b.expiry.split('-').reverse().join('-')}</td>{cell('quantity')}{cell('rate')}{cell('discount')}<td>{x?fmt(x.base):'—'}</td>{cell('gst')}{(d.tax==='Local'?['cg','sg'] as const:['ig'] as const).map(k=><td key={k}>{x?fmt(x[k]):'—'}</td>)}<td>{x?fmt(x.total):'—'}</td><td>{!review&&<button className="secondary" aria-label="Remove batch" type="button" onClick={()=>update({lines:d.lines.filter(y=>y.lot!==l.lot)})}><Trash2 size={16}/></button>}</td></tr>})}
+ return <tr key={l.lot}><td>{b.p.name}{estimates[i]&&estimates[i]!.cost>estimates[i]!.base&&<small className="warn">Below cost</small>}{showProfit&&x&&<Profit value={estimates[i]}/>}{+l.quantity>b.qty&&<small className="warn">Shortage {Math.round((+l.quantity-b.qty)*1000)/1000} {b.p.unit} after sale</small>}</td><td>{batchLabel(b.number)}</td><td>{b.qty} {b.p.unit}</td><td>{b.made.split('-').reverse().join('-')}</td><td>{b.expiry.split('-').reverse().join('-')}</td>{cell('quantity')}{cell('rate')}{cell('discount')}<td>{x?fmt(x.base):'—'}</td>{cell('gst')}{(d.tax==='Local'?['cg','sg'] as const:['ig'] as const).map(k=><td key={k}>{x?fmt(x[k]):'—'}</td>)}<td>{x?fmt(x.total):'—'}</td><td>{!review&&<button className="secondary" aria-label="Remove batch" type="button" onClick={()=>update({lines:d.lines.filter(y=>y.lot!==l.lot)})}><Trash2 size={16}/></button>}</td></tr>})}
  </tbody></table>
  {missing.map(p=><label key={p.id}>HSN for {p.name} · this invoice only<input name={'invoiceHsn'+p.id} inputMode="numeric" required maxLength={8} pattern="[0-9]{4}([0-9]{2}){0,2}" placeholder="Enter the verified HSN or update Products" value={codes[p.id]||''} onChange={e=>setCodes({...codes,[p.id]:e.target.value})}/></label>)}</article>
  <article className="adjustments settlementLine">

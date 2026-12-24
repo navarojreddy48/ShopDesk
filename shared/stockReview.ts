@@ -1,5 +1,5 @@
 import type {View} from './types'
-import {printedBatch} from './stockFlow'
+import {batchLabel} from './stockFlow'
 import {followUps,saleIndex} from './settlement'
 
 const day=(date:string)=>Math.floor(Date.parse(date)/86400000)
@@ -21,7 +21,7 @@ export function stockReview(v:View,today:string,quiet=90,cover=30){
   x.stock+=qty
   if(qty<0||(!blocked&&(left===null||left>=0)&&(!b.made||b.made<=asOf)))x.usable+=qty
   else x.held+=qty
-  return [{p:x.p,b,qty,left,blocked,batch:printedBatch(b.number)}]
+  return [{p:x.p,b,qty,left,blocked,batch:batchLabel(b.number)}]
  })
  function activity(product:number|undefined,date:string,qty:number,received=false){
   const x=products.get(product||0)

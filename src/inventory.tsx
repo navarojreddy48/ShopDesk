@@ -104,7 +104,7 @@ function Lots({v,busy,send,p,period}:Props&{p:Product,period:number}){
   if(await send('lot',{...d,number:String(d.number).trim()||noBatch,product:p.id})){show(false);choose(Math.max(0,...s.lots.map(b=>b.id))+1);setKind('')}
  }}>
  {field('Batch number (optional)','number','',false,48)}
- <label>Manufactured<input name="made" type="date"/></label><label>Expires<input name="expiry" type="date"/></label>
+ <label>Mfg date (optional)<input name="made" type="date"/></label><label>Exp date (optional)<input name="expiry" type="date"/></label>
  <div className="actions"><button disabled={busy}>Save batch</button>{lot&&<button type="button" className="secondary" onClick={()=>show(false)}>Cancel</button>}</div></form></article>}
  {lot&&!add&&<>
  <article className="stocktable"><h3>Batches</h3><table className="n4"><thead><tr><th>Batch</th><th>Made</th><th>Expires</th><th>Balance</th></tr></thead><tbody>

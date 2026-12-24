@@ -5,7 +5,7 @@ import {useEntryDraft} from './drafts'
 import {PreviousBalance} from './previousBalance'
 import {emptyCharges,priceBill,purchaseAmount} from '../shared/billCharges'
 import {EntryKeys} from './entryKeys'
-import {printedBatch,noBatch} from '../shared/stockFlow'
+import {printedBatch,noBatch,batchLabel,plainStock} from '../shared/stockFlow'
 import {batchDates} from './batchDates'
 import {LocalCopy} from './localCopy'
 import {ProductForm} from './inventory'
@@ -88,11 +88,11 @@ function Register({selectSupplier,existing,done,saveError,supplierCard,category,
  const sources=remaining.filter(l=>l.doc.kind==='Receipt'||kind==='Return'&&l.doc.kind==='Bill')
  const eligible=new Set(lots.filter(l=>!/^\[(UNALLOCATED|CHECK)\]/.test(l.number)&&(!category||l.category===category)).map(l=>l.id))
  const byLot=new Map(lots.map(l=>[l.id,l]))
- const lotLabel=(b:typeof lots[number])=>[printedBatch(b.number),batchDates(b)].filter(Boolean).join(' · ')
+ const lotLabel=(b:typeof lots[number])=>[batchLabel(b.number),batchDates(b)].filter(Boolean).join(' · ')
  const options=receiving?lots.filter(l=>eligible.has(l.id)).map(l=>({id:l.id,lot:l,label:lotLabel(l)})):
  sources.filter(l=>eligible.has(l.lot!)).map(l=>{
   const batch=byLot.get(l.lot!)!
-  return {id:l.id,lot:batch,label:(lotLabel(batch)?lotLabel(batch)+' · ':'')+(l.doc.kind==='Receipt'?'DC ':'Bill ')+l.doc.ref+' · '+l.left/1000+' left'}
+  return {id:l.id,lot:batch,label:lotLabel(batch)+' · '+(l.doc.kind==='Receipt'?'DC ':'Bill ')+l.doc.ref+' · '+l.left/1000+' left'}
  })
  const groups=new Map<number,typeof options>()
  for(const option of options){
@@ -118,16 +118,17 @@ function Register({selectSupplier,existing,done,saveError,supplierCard,category,
  },[creating,newSku,v.inventory])
  const addProduct=(i:number)=><button type="button" className="secondary" onClick={()=>{close();markAttempt(false);createProduct(i)}}><Plus size={16}/>New product</button>
  const dialog=useRef<HTMLDialogElement>(null)
- const [editing,editBatch]=useState(-1),[batchError,reportBatch]=useState(''),[savedBatch,justSaved]=useState('')
+ const [editing,editBatch]=useState(-1),[batchError,reportBatch]=useState(''),[savedBatch,justSaved]=useState<{number:string,made:string,expiry:string}>()
+ const sameBatch=(l:{number:string,made:string,expiry:string},b:{number:string,made:string,expiry:string})=>printedBatch(b.number)?l.number.toUpperCase()===b.number:!printedBatch(l.number)&&l.made===b.made&&l.expiry===b.expiry
  useEffect(()=>{
   if(editing<0)return
   if(!dialog.current?.open)dialog.current?.showModal()
   if(!savedBatch)return
   const target=rows[editing]
-  const created=v.inventory!.lots.find(l=>l.product===target.product&&l.number===savedBatch)
+  const created=v.inventory!.lots.find(l=>l.product===target.product&&sameBatch(l,savedBatch))
   if(!created)return
   update(old=>old.map((r,index)=>index===editing?{...r,key:created.id}:r))
-  dialog.current?.close();editBatch(-1);justSaved('');warn('')
+  dialog.current?.close();editBatch(-1);justSaved(undefined);warn('')
   queueMicrotask(()=>document.getElementsByName('qty'+editing)[0]?.focus())
  },[editing,savedBatch,v.inventory])
 
@@ -274,16 +275,18 @@ function Register({selectSupplier,existing,done,saveError,supplierCard,category,
   const number=String(fields.get('number')).trim().toUpperCase()||noBatch,made=String(fields.get('made')),expiry=String(fields.get('expiry'))
   const product=rows[editing].product
   if(!number||number.length>48||/^\[(UNALLOCATED|CHECK)\]/.test(number))return reportBatch('Enter a valid batch number.')
-  if(lots.some(l=>l.product===product&&l.number.toUpperCase()===number))return reportBatch('This batch already exists. Select it from Batch number.')
+  const same=lots.find(l=>l.product===product&&sameBatch(l,{number,made,expiry}))
+  if(same&&!printedBatch(number))return justSaved(same)
+  if(same)return reportBatch('This batch already exists. Select it from Batch number.')
   if(made&&expiry&&made>expiry)return reportBatch('Expiry must be on or after manufacture.')
-  if(await send('lot',{product,number,made,expiry}))justSaved(number)
+  if(await send('lot',{product,number,made,expiry}))justSaved({number,made,expiry})
   else reportBatch('Could not save the batch. Check the number and dates.')
  }}>
  <h3 id="batchHeading">New batch</h3>
  <strong>{products.find(p=>p.id===rows[editing].product)?.name}</strong>
  <label>Batch number (optional)<input autoFocus name="number" maxLength={48} autoComplete="off"/></label>
- <div className="fields"><label>Manufactured<input name="made" type="date"/></label><label>Expires<input name="expiry" type="date"/></label></div>
- <p>Saving creates an empty batch. Stock increases when you confirm this goods receipt.</p>
+ <div className="fields"><label>Mfg date (optional)<input name="made" type="date"/></label><label>Exp date (optional)<input name="expiry" type="date"/></label></div>
+ <p>Leave any of these blank if the pack or bill does not show it. Saving creates an empty batch. Stock increases when you confirm this goods receipt.</p>
  {batchError&&<p role="alert">{batchError}</p>}
  <div className="actions"><button type="button" disabled={busy} className="secondary" onClick={()=>{dialog.current?.close();editBatch(-1)}}>Cancel</button>
  <button disabled={busy}>Save and select batch</button></div>
@@ -353,7 +356,7 @@ function Register({selectSupplier,existing,done,saveError,supplierCard,category,
   const matches=open===i?products.filter(p=>[p.name,p.sku,p.barcode].some(value=>value.toLowerCase().includes(key))||(allBatches.get(p.id)||[]).some(o=>o.number.toLowerCase().includes(key))):[]
   const choose=(id:number)=>{
    const choices=groups.get(id)!
-   const first=choices.length===1?choices[0].id:receiving?choices.find(o=>o.lot.number===noBatch)?.id??(!choices.length?-id:0):0
+   const first=receiving?choices.find(o=>plainStock(o.lot))?.id??(!choices.length?-id:0):choices.length===1?choices[0].id:0
    change(i,{...empty(),product:id,key:first,rate:kind==='Bill'?purchaseRate(products.find(p=>p.id===id)!):''})
    close()
    queueMicrotask(()=>document.getElementsByName((first?'qty':'source')+i)[0]?.focus())
@@ -385,7 +388,7 @@ function Register({selectSupplier,existing,done,saveError,supplierCard,category,
  </div>
  {receiving&&!blocked&&addProduct(i)}
  <label className="purchaseBatch">Batch number<select name={'source'+i} required value={r.key||''} onChange={e=>change(i,{key:+e.target.value,...(receiving?{}:{quantity:'',amount:'',rate:kind==='Bill'?unitRate(r):''})})}>
- <option value="">{product?'Select batch':'Choose product first'}</option>{receiving&&product&&!batches.some(o=>o.lot.number===noBatch)&&<option value={-product.id} aria-label="Unnumbered stock"></option>}{batches.map(o=><option key={o.id} value={o.id} aria-label={o.label||"Unnumbered stock"}>{o.label}</option>)}{inactive.map(b=><option key={'inactive'+b.id} disabled value={'inactive'+b.id}>{lotLabel(b)} · {b.number.startsWith('[CHECK]')?'Check dates':'No eligible source'}</option>)}</select></label>
+ <option value="">{product?'Select batch':'Choose product first'}</option>{receiving&&product&&!batches.some(o=>plainStock(o.lot))&&<option value={-product.id}>No batch</option>}{batches.map(o=><option key={o.id} value={o.id}>{o.label}</option>)}{inactive.map(b=><option key={'inactive'+b.id} disabled value={'inactive'+b.id}>{lotLabel(b)} · {b.number.startsWith('[CHECK]')?'Check dates':'No eligible source'}</option>)}</select></label>
  {receiving&&product&&<button type="button" id={'newBatch'+i} className="secondary newBatchButton"  onClick={()=>{reportBatch('');editBatch(i)}}><Plus size={16}/>New batch</button>}
  {product&&!batches.length&&kind==='Bill'&&matchReceipt&&<small>No unbilled receipt for this supplier and product.</small>}
  {product&&r.key!==0&&<label>{(chosenBatch?.balance||0)<0?'Shortage':'On hand'}<input readOnly name={'onHand'+i} value={Math.abs(chosenBatch?.balance||0)+' '+product.unit}/></label>}
@@ -403,7 +406,7 @@ function Register({selectSupplier,existing,done,saveError,supplierCard,category,
  {kind!=='Payment'&&rows.length<(receiving?100:Math.min(100,options.length))&&<button type="button" data-add className="secondary" onClick={()=>{update([...rows,empty()]);requestAnimationFrame(()=>document.getElementsByName('purchaseProduct'+rows.length)[0]?.focus())}}><Plus size={16}/>Add line <span aria-hidden="true">Ctrl+Enter</span></button>}
  </fieldset></article>{review&&kind!=='Payment'&&<article><h3>Purchase Items</h3>
  <div className="stocktable"><table className="entryLines n4 n5 n6"><thead><tr><th>Product</th><th>Batch</th><th>GST %</th><th>Quantity</th><th>Effective rate</th><th>Amount</th></tr></thead>
- <tbody>{rows.map((r,i)=><tr key={i}><td>{products.find(p=>p.id===r.product)?.name}</td><td>{direct(r)?'':groups.get(r.product)?.find(o=>o.id===r.key)?.label}</td><td>{rates.get(r.product)||'Not set'}</td><td>{r.quantity||'—'}</td><td>{hasMoney(r)&&+r.quantity>0&&valid?'₹'+((priced?Number(priced.lines[i])/100:+r.amount)/+r.quantity).toFixed(3):'—'}</td><td>{hasMoney(r)&&valid?money(priced?.lines[i]??paise(r.amount)):'—'}</td></tr>)}
+ <tbody>{rows.map((r,i)=><tr key={i}><td>{products.find(p=>p.id===r.product)?.name}</td><td>{direct(r)?'No batch':groups.get(r.product)?.find(o=>o.id===r.key)?.label}</td><td>{rates.get(r.product)||'Not set'}</td><td>{r.quantity||'—'}</td><td>{hasMoney(r)&&+r.quantity>0&&valid?'₹'+((priced?Number(priced.lines[i])/100:+r.amount)/+r.quantity).toFixed(3):'—'}</td><td>{hasMoney(r)&&valid?money(priced?.lines[i]??paise(r.amount)):'—'}</td></tr>)}
  {!rows.some(r=>r.key)&&<tr><td colSpan={6}>Select a product and batch to begin.</td></tr>}</tbody></table></div></article>}
  {kind==='Bill'&&<article className="adjustments settlementLine">
  {(['hamali','freight','otherCharges','discount'] as const).map((k,i)=><label key={k}>{['Hamali','Freight','Other charges','Bill discount'][i]} ₹<input name={k} type="number" required min="0" step="0.01" value={fees[k]} onFocus={e=>e.target.select()} onChange={e=>setFees({...fees,[k]:e.target.value})}/></label>)}

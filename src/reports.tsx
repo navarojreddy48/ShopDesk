@@ -8,6 +8,7 @@ import type {View} from '../shared/types'
 import {report,estimate} from '../shared/reports'
 import {money} from '../shared/payables'
 import {balances,expiry} from './inventory'
+import {batchLabel} from '../shared/stockFlow'
 
 const tabs=['Sales','Purchase summary','Stock & expiry','Outstanding','Gross profit',...analysisTabs]
 export function Reports({v,compact=false,initial=0,initialMonth=''}:{v:View,compact?:boolean,initial?:number,initialMonth?:string}){
@@ -39,7 +40,7 @@ export function Reports({v,compact=false,initial=0,initialMonth=''}:{v:View,comp
  {tab===2&&<><div className="actions sectionHead"><h3>Batch stock</h3><button className="secondary" onClick={()=>filter(!urgent)}>{urgent?'Show all batches':'Expired or due in 30 days'}</button></div>
  <Grid heads={['Product','Batch','On hand','Expiry','Status']} rows={stock.lots.filter(b=>!urgent||((lots.get(b.id)||0)>0&&['Expired','Due within 30 days'].includes(expiry(b.expiry)))).sort((a,b)=>(a.expiry||'Z').localeCompare(b.expiry||'Z')).map(b=>{
  const p=products.get(b.product)!
- return [p.sku+' / '+p.name,b.number,(lots.get(b.id)||0)/1000+' '+p.unit,showDate(b.expiry)||'—',expiry(b.expiry)]
+ return [p.sku+' / '+p.name,batchLabel(b.number),(lots.get(b.id)||0)/1000+' '+p.unit,showDate(b.expiry)||'—',expiry(b.expiry)]
  })}/>
  <h3>At or below minimum stock</h3><Grid heads={['Product','On hand','Minimum']} rows={stock.products.filter(p=>(items.get(p.id)||0)<=p.minimum).map(p=>[p.sku+' / '+p.name,(items.get(p.id)||0)/1000+' '+p.unit,p.minimum/1000+' '+p.unit])}/></>}
  {tab===3&&<><p>Positive amounts are owed to the shop. Negative amounts are owed by the shop. Combined accounts use one opening balance.</p>

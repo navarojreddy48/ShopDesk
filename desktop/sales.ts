@@ -7,7 +7,7 @@ import {lastNumber} from './settings'
 import {profile} from './profile'
 import {validGST} from '../shared/invoiceChecks'
 import {showDate} from '../shared/dates'
-import {printedBatch,noBatch} from '../shared/stockFlow'
+import {printedBatch} from '../shared/stockFlow'
 import {phoneKey} from '../shared/customer'
 import {inYear} from './yearFilter'
 import {writeBook} from './parties'
@@ -15,7 +15,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {randomUUID} from 'node:crypto'
 import {z} from 'zod'
 import {supplyIssue,calculate,seriesFor,type Invoice,type Draft} from '../shared/sales'
-import {Notice,writeStock} from './inventory'
+import {Notice,writeStock,blankLot} from './inventory'
 import {lateReturns} from './settlement'
 import {licenceFor,officialSaleIssue} from '../shared/official'
 import {isDeepStrictEqual} from 'node:util'
@@ -63,11 +63,9 @@ const entry=draft.extend({
 export function postSale(db:DatabaseSync,input:unknown,view:()=>View,now=new Date(),official=false){
  const {collection,revision,invoiceHsn,newCustomer,missingVillage,...d}=entry.parse(input)
  for(const line of d.lines)if(line.lot<0){
-  if(!d.allowShortage)throw new Notice('Enable sale before receipt first.')
+  if(!d.allowShortage)throw new Notice('Tick Allow negative stock first.')
   const product=-line.lot
-  const find=db.prepare('SELECT id FROM lots WHERE product=? AND number=?')
-  if(!find.get(product,noBatch))writeStock(db,'lot',{product,number:noBatch,made:'',expiry:''})
-  line.lot=Number(find.get(product,noBatch)!.id)
+  line.lot=blankLot(db,product)
  }
  if(newCustomer&&d.party)throw new Notice('Choose an existing customer or a new customer.')
  const code='C'+(revision===undefined?d.request:randomUUID()).replaceAll('-','').slice(0,24).toUpperCase()
@@ -152,7 +150,7 @@ export function postSale(db:DatabaseSync,input:unknown,view:()=>View,now=new Dat
   if(row&&/^\[(UNALLOCATED|CHECK)\]/.test(String(row.number)))throw new Notice('Review this balance before selling.')
   if(!row||seriesFor(String(row.category))!==d.series[0])throw new Notice('All products must match the invoice category.')
   // Expired today means it cannot leave the shop today, even on a backdated bill. Corrections keep lines already sold.
-  if(row.expiry&&String(row.expiry)<today&&!previous?.draft.lines.some(x=>x.lot===l.lot))throw new Notice(row.name+' batch '+printedBatch(String(row.number))+' expired on '+showDate(String(row.expiry))+'. Expired stock cannot be sold.')
+  if(row.expiry&&String(row.expiry)<today&&!previous?.draft.lines.some(x=>x.lot===l.lot))throw new Notice(row.name+(printedBatch(String(row.number))?' batch '+printedBatch(String(row.number)):'')+' expired on '+showDate(String(row.expiry))+'. Expired stock cannot be sold.')
   if(row.expiry&&String(row.expiry)<d.date||row.made&&String(row.made)>d.date)throw new Notice('Batch outside its usable dates.')
   const saved=db.prepare("SELECT json_extract(snapshot,'$.data.gst') AS gst FROM master_details WHERE kind='product' AND id=?").get(row.id)?.gst
   if(!saved||Number(saved)!==Number(l.gst))throw new Notice('GST must match the current product rate. Check Products and select the item again.')

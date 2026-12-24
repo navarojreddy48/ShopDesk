@@ -153,6 +153,22 @@ test('direct receipt creates one unnumbered lot at posting, rolls back invalid l
  reject(doc('Receipt','wrong',[{...loose,lot:1}]))
 })
 
+test('blank batches stay apart by their optional dates and never borrow each other’s dates',t=>{
+ const {ok,db,state,buy,stock}=setup(t),lots=()=>state().inventory.lots.filter(l=>/NO BATCH|UNNUMBERED/.test(l.number)).sort((a,b)=>a.id-b.id)
+ const blank=(made,expiry)=>({product:1,number:'[NO BATCH]',made,expiry})
+ // Either date, both or neither may be given
+ ok('lot',blank('2025-01-01','2026-01-01'));ok('lot',blank('','2027-01-01'));ok('lot',blank('2025-02-01',''))
+ assert.match(db.dispatch('lot',blank('','2027-01-01')).error,/same dates is already recorded/)
+ // Loose stock without dates gets its own batch instead of joining a dated one
+ buy(doc('Receipt','LOOSE',[{...line(null,'3','0',null),unbatched:1}]));buy(doc('Receipt','MORE',[{...line(null,'2','0',null),unbatched:1}]))
+ const all=lots();assert.deepEqual(all.map(l=>[l.made,l.expiry]),[['2025-01-01','2026-01-01'],['','2027-01-01'],['2025-02-01',''],['','']])
+ assert.equal(stock(all[3].id),5000);assert.equal(stock(all[0].id),0);assert.equal(new Set(all.map(l=>l.number)).size,4)
+ // A numbered batch needs no dates either
+ ok('lot',{product:1,number:'N1',made:'',expiry:''})
+ const file=ok('backup').backups[0];ok('preview',{file,password});ok('restore',{confirm:'RESTORE',password})
+ assert.deepEqual(lots(),all);assert.equal(stock(all[3].id),5000)
+})
+
 test('adjusted bills allocate rounded amounts and restore editable charges',t=>{
  const {ok,buy,reject,state,due}=setup(t)
  buy(doc('Receipt','DC',[line(),line(null,'10','0',2)]))

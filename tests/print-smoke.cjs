@@ -53,6 +53,8 @@ async function run(){
  await click('Business');await p.locator('[name=billPrinter]').selectOption(':preview');await click('Save invoice preferences');await see('Settings saved');await home()
  const before=(await jobs()).length;await click('Fertilizer Sale Retail');await add(8);await p.keyboard.press('F10');await p.locator('.previewPages canvas').waitFor({state:'visible'});assert.equal(await sales(),8);assert.equal((await jobs()).length,before)
  await click('Close')
+ // More than the recorded stock can be sold without another tick
+ await click('New sale');assert.ok(await p.locator('[name=allowShortage]').isChecked());await add(900);await see(/Shortage .* after sale/);await click('Save Invoice');await click('Confirm sale');await see('Original for recipient');assert.equal(await sales(),9)
  // Printing needs a signed-in owner and a real printer
  assert.match(await p.evaluate(()=>window.printBill({printer:'Unknown',paper:'A4'}).then(()=>'sent',e=>e.message)),/Printing failed/)
  await app.evaluate(({powerMonitor})=>{powerMonitor.emit('lock-screen')});await p.locator('.lockScreen').waitFor()

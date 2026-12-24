@@ -1,13 +1,12 @@
 import {rememberBuy} from './master'
 import {inYear} from './yearFilter'
 import {priceBill,purchaseAmount} from '../shared/billCharges'
-import {noBatch} from '../shared/stockFlow'
 import {DatabaseSync} from 'node:sqlite'
 import {createHash,randomUUID} from 'node:crypto'
 import type {PriorSource} from '../shared/types'
 import {yearName} from '../shared/yearOpening'
 import {z} from 'zod'
-import {Notice,writeStock} from './inventory'
+import {Notice,writeStock,blankLot} from './inventory'
 const id=z.number().int().positive()
 const ref=z.string().trim().min(1).max(60).toUpperCase()
 const amountText=z.string().max(13)
@@ -151,9 +150,7 @@ export function postPurchase(db:DatabaseSync,input:unknown){
    if((d.kind!=='Receipt'&&!directBill)||row.lot!==null||row.source!==null)throw new Notice('Choose a direct purchase or receipt for unnumbered stock.')
    const item=db.prepare("SELECT p.id FROM products p LEFT JOIN master_details m ON m.kind='product' AND m.id=p.id WHERE p.id=? AND "+inYear).get(unbatched,d.period,d.period,d.period,d.period)
    if(!item)throw new Notice('Choose a product in the active financial year.')
-   const find=db.prepare('SELECT id FROM lots WHERE product=? AND number=?')
-   if(!find.get(unbatched,noBatch))writeStock(db,'lot',{product:unbatched,number:noBatch,made:'',expiry:''})
-   row.lot=Number(find.get(unbatched,noBatch)!.id)
+   row.lot=blankLot(db,unbatched)
   }
   const key=row.source??row.lot
   if(key&&seen.has(key))throw new Notice('Combine repeated source lines or batches.')

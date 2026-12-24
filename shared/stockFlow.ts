@@ -1,6 +1,8 @@
 export const noBatch='[NO BATCH]'
 export const printedBatch=(s:string)=>s===noBatch||/^UNNUMBERED-\d+$/.test(s)?'':s
 export const batchLabel=(s:string)=>printedBatch(s)||'No batch'
+// Stock with neither a number nor dates. A product has one such batch; blank stock with dates is kept apart by its dates.
+export const plainStock=(b:{number:string,made:string,expiry:string})=>!printedBatch(b.number)&&!b.made&&!b.expiry
 export function printedDetails(row:{batch:string,made?:string,expiry:string}){
  const date=(s:string)=>s.split('-').reverse().join('-')
  return [printedBatch(row.batch),row.made&&'Mfg '+date(row.made),row.expiry&&'Exp '+date(row.expiry)].filter(Boolean).join(' · ')

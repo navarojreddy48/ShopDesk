@@ -2,6 +2,7 @@ import {randomUUID} from 'node:crypto'
 import {DatabaseSync} from 'node:sqlite'
 import {z} from 'zod'
 import {inYear} from './yearFilter'
+import {noBatch,printedBatch,plainStock,batchLabel} from '../shared/stockFlow'
 export class Notice extends Error{}
 const id=z.number().int().positive()
 const label=z.string().trim().min(1).max(100)
@@ -65,6 +66,12 @@ function scaled(digits:number){
  })
 }
 const productForm=product.extend({id:id.optional(),buy:scaled(3),sell:scaled(3),minimum:scaled(3)})
+// The batch that holds a product's stock without a number or dates, created when first needed.
+export function blankLot(db:DatabaseSync,product:number){
+ const find=()=>(db.prepare('SELECT * FROM lots WHERE product=? ORDER BY number<>?,id').all(product,noBatch) as unknown as Stock['lots']).find(plainStock)
+ if(!find())writeStock(db,'lot',{product,number:noBatch,made:'',expiry:''})
+ return find()!.id
+}
 export function writeStock(db:DatabaseSync,cmd:'product'|'lot'|'move',input:unknown,allowShortage=false){
  if(cmd==='product'){
   const a=productForm.parse(input)
@@ -81,9 +88,15 @@ export function writeStock(db:DatabaseSync,cmd:'product'|'lot'|'move',input:unkn
   const a=batch.omit({id:true}).parse(input)
   if(!validDates(a))throw new Notice('Expiry must be on or after manufacture.')
   if(!db.prepare('SELECT 1 FROM products WHERE id=?').get(a.product))throw new Notice('Choose a product.')
+  if(!printedBatch(a.number)){
+   const blanks=(db.prepare('SELECT * FROM lots WHERE product=?').all(a.product) as unknown as Stock['lots']).filter(b=>!printedBatch(b.number))
+   if(blanks.some(b=>b.made===a.made&&b.expiry===a.expiry))throw new Notice('Stock without a batch number and with the same dates is already recorded. Choose it from the list.')
+   // Batches need distinct keys, so blank ones after the first get a hidden number, clear of those used by the import.
+   a.number=blanks.length||a.made||a.expiry?'UNNUMBERED-'+(Math.max(1000000,...blanks.map(b=>Number(b.number.split('-')[1])||0))+1):noBatch
+  }
   if(db.prepare('SELECT 1 FROM lots WHERE product=? AND number=?').get(a.product,a.number))throw new Notice('Batch already recorded for this product.')
   db.prepare('INSERT INTO lots VALUES(NULL,?,?,?,?)').run(a.product,a.number,a.made,a.expiry)
-  return 'Added batch '+a.number
+  return 'Added batch '+batchLabel(a.number)
  }
  if((input as {kind?:string})?.kind==='Count'){
   const count=z.strictObject({kind:z.literal('Count'),period:id,reason:z.string().trim().min(1).max(90),
@@ -119,7 +132,7 @@ export function writeStock(db:DatabaseSync,cmd:'product'|'lot'|'move',input:unkn
   if(source.expiry&&String(source.expiry)<today||source.made&&String(source.made)>today)throw new Notice('Incoming batch is outside usable dates.')
   const debt=db.prepare("SELECT SUM(CASE WHEN kind='Decrease' THEN quantity ELSE -quantity END) AS qty FROM moves WHERE period=? AND lot=?").get(m.period,m.lot)!
   if(!m.quantity||m.quantity>Number(debt.qty)||db.prepare('SELECT id FROM moves WHERE request=?').get(m.request))throw new Notice('Check the remaining shortage and quantity.')
-  const reason='Match shortage '+source.number+' → '+target.number
+  const reason='Match shortage '+batchLabel(String(source.number))+' → '+batchLabel(String(target.number))
   const common={period:m.period,quantity:String(m.quantity/1000),reason}
   writeStock(db,'move',{...common,kind:'Decrease',lot:m.source,request:m.request})
   writeStock(db,'move',{...common,kind:'Increase',lot:m.lot,request:randomUUID()})

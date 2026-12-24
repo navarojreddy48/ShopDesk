@@ -24,6 +24,8 @@
 
 ### Before official billing
 
+A printable [day-by-day checklist](start-official-billing.md) covers the same steps.
+
 1. In Backups, set a backup password and choose a USB drive under Copy outside this PC.
 2. In Business, complete the address, GSTIN and licence numbers. Print a sample bill for your accountant.
 3. In GST reports → HSN & rates, choose Save Excel and send the list to your accountant. Correct products in Item Master.
@@ -181,4 +183,4 @@ These features apply to ShopDesk sales invoices. Imported archive copies and sup
 
 ### Checks
 
-Version 0.20.6 passed 172 automated tests, the screen workflow and the desktop runs. An earlier Electron run used an isolated workspace and verified logo upload, GST flags, preview, Excel and PDF export. Each single-item PDF had one page. No physical printer or live payment was tested.
+Version 0.20.7 passed 173 automated tests, the screen workflow and the desktop runs. An earlier Electron run used an isolated workspace and verified logo upload, GST flags, preview, Excel and PDF export. Each single-item PDF had one page. No physical printer or live payment was tested.
