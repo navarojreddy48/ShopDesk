@@ -20,6 +20,10 @@ contextBridge.exposeInMainWorld('priorEntries',()=>ipcRenderer.invoke('desk:prio
 
 contextBridge.exposeInMainWorld('printPreview',()=>ipcRenderer.invoke('desk:printPreview'))
 
+contextBridge.exposeInMainWorld('printers',()=>ipcRenderer.invoke('desk:printers'))
+
+contextBridge.exposeInMainWorld('printBill',(job:unknown)=>ipcRenderer.invoke('desk:printBill',job))
+
 contextBridge.exposeInMainWorld('entryDraft',(scope:string,request:string,data?:string)=>ipcRenderer.sendSync('desk:draft',scope,request,data))
 
 contextBridge.exposeInMainWorld('whatsappDraft',(phone:string,text:string)=>ipcRenderer.invoke('desk:whatsapp',phone,text))

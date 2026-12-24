@@ -6,10 +6,10 @@ type Props={v:View,busy:boolean,send:(cmd:Command,data?:unknown)=>Promise<boolea
 export function OfficialBilling({v,busy,send,go}:Props){
  const done=v.preferences?.official
  if(done)return <article><h3>Official billing is on</h3><p>Started {showDate(done.started.slice(0,10))} · Approved by {done.accountant} on {showDate(done.approved)}.</p>
- <p>New bills print without the test label and must have an HSN and GST rate on every item. Bills saved earlier keep their test label and stay in reports.</p></article>
+ <p>New bills are locked once saved and must have an HSN and GST rate on every item. Bills saved earlier stay in reports.</p></article>
  const problems=officialProblems(v),flagged=rateReview(v).filter(x=>x.notes.length).length
  const place=(text:string)=>text.endsWith('in Business.')?'Business':text.endsWith('settings.')?'Safety & settings':'Backups'
- return <><article><h3>What changes</h3><p>Until this is complete, every bill is marked TEST COPY · NOT FOR TAX USE. Afterwards new bills are issued as Tax Invoice or Bill of Supply, and an item without an HSN or GST rate cannot be billed. This cannot be switched back.</p>
+ return <><article><h3>What changes</h3><p>Until this is complete, a saved bill can still be edited, and ShopDesk does not check it for every detail an official bill needs. Afterwards new bills are locked once saved, and one with a missing detail cannot be saved. This cannot be switched back.</p>
  <p>Start on a day when the old system has stopped. Bills saved here during testing stay in your stock, dues and GST reports, so cancel any that were only trials first.</p></article>
  <article><h3>Set up in ShopDesk</h3>
  {problems.length?<ul className="todo">{problems.map(x=><li key={x}><span>{x}</span><button className="secondary" onClick={()=>go(place(x))}>Open {place(x)}</button></li>)}</ul>:<p role="status">Everything ShopDesk can check is ready.</p>}

@@ -7,7 +7,7 @@ import {rupees,type Invoice} from '../shared/sales'
 import type {Command,View} from '../shared/types'
 import {yearName} from '../shared/yearOpening'
 import {isExempt,partRate} from '../shared/invoiceFormat'
-import {Office,TrialLabel} from './office'
+import {Office} from './office'
 import {placeText,stateText} from '../shared/states'
 import {amountInWords} from '../shared/words'
 
@@ -25,8 +25,8 @@ function Slip({s,e,history}:{s:Invoice,e:Entry,history:Entry[]}){
  const totals:[string,string][]=goods?[[taxed?'Taxable value':'Exempt value',rupees(sum('base'))],...(!taxed?[]:local?[['CGST',rupees(sum('cg'))],['SGST',rupees(sum('sg'))]]:[['IGST',rupees(sum('ig'))]]) as [string,string][],...(e.rounding?[['Round-off',rupees(e.rounding)]]:[]) as [string,string][]]:
   [['Invoice total',rupees(s.result.total)],...(after===undefined?[]:[['Before this entry, '+owed(before)[0],owed(before)[1]],['After this entry, '+owed(after)[0],owed(after)[1]]]) as [string,string][]]
  return <article className="saleCopy billSheet">
- <div className="row"><Output title={e.number} official={!!s.official}/></div>
- <div className="billBody"><div className="billTitle"><h3>{a.reverses?'Reversal of '+a.reverses:name}</h3><TrialLabel official={!!s.official}/><span>{a.kind==='Cancel'?'Invoice cancelled in full':''}</span></div>
+ <div className="row"><Output title={e.number} slip/></div>
+ <div className="billBody"><div className="billTitle"><h3>{a.reverses?'Reversal of '+a.reverses:name}</h3><span>{a.kind==='Cancel'?'Invoice cancelled in full':''}</span></div>
  <header className="billBrand">{logo&&<img alt="" src={logo}/>}<div><h2>{s.shop}</h2><p>{s.address}</p>{s.gstin&&<p>GSTIN {s.gstin}{stateText(s.gstin.slice(0,2))&&' · State '+stateText(s.gstin.slice(0,2))}</p>}{(s.licence||contacts.length>0)&&<p>{[s.licence&&'Licence no. '+s.licence,contacts.length&&'Contact: '+contacts.join(' | ')].filter(Boolean).join(' · ')}</p>}</div>
  <div><h3>{name} no. {e.number}</h3><p>Date {showDate(a.date)}</p></div></header>
  <b className="identity">{a.reverses?'Customer':a.kind==='Collect'?'Received from':a.kind==='Refund'?'Paid to':'Issued to'} · {s.customer}</b>

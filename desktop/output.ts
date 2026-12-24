@@ -8,6 +8,21 @@ const output=z.strictObject({format:z.enum(['pdf','xlsx']),title:z.string().min(
 export function printCopy(win:BrowserWindow){
  return win.webContents.printToPDF({preferCSSPageSize:true,printBackground:true,pageSize:'A4'})
 }
+// Entries that make a file, note or fax would open their own window instead of printing.
+export async function paperPrinters(win:BrowserWindow){
+ return (await win.webContents.getPrintersAsync()).map(x=>x.name).filter(x=>!/pdf|xps|onenote|\bfax\b|document writer/i.test(x))
+}
+const job=z.strictObject({printer:z.string().min(1).max(300),paper:z.enum(['A4','A5','80']),height:z.number().int().min(100).max(5000).optional()})
+export async function printBill(win:BrowserWindow,data:unknown,patience=45000){
+ const {printer,paper,height}=job.parse(data)
+ if(!(await paperPrinters(win)).includes(printer))throw Error('Printer unavailable')
+ let timer:NodeJS.Timeout|undefined
+ try{await new Promise<void>((resolve,reject)=>{
+  timer=setTimeout(()=>reject(Error('The printer did not answer')),patience)
+  // Page margins come from the bill's own page rules, as they do in the preview.
+  win.webContents.print({silent:true,deviceName:printer,printBackground:true,pageSize:paper==='80'?{width:80000,height:(height||200)*1000}:paper},(ok,reason)=>ok?resolve():reject(Error(reason||'Print failed')))
+ })}finally{clearTimeout(timer)}
+}
 export async function saveDocument(win:BrowserWindow,data:unknown){
  const {title,format,rows}=output.parse(data)
  const name=title.replace(/[^a-zA-Z0-9 _-]/g,'-').slice(0,90).trim()

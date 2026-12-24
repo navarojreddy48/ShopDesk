@@ -4,7 +4,7 @@ import {safeStorage,app,BrowserWindow,ipcMain,dialog,session,shell,powerMonitor}
 import {writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
-import {saveDocument,printCopy} from './output'
+import {saveDocument,printCopy,paperPrinters,printBill} from './output'
 import {migration} from './migration'
 import {Notice} from './inventory'
 import {Store} from './store'
@@ -96,6 +96,14 @@ else app.whenReady().then(async()=>{
  ipcMain.handle('desk:printPreview',async(e)=>{
   if(e.sender!==win.webContents||e.senderFrame!==win.webContents.mainFrame||e.senderFrame.url!==url||!db.signedIn())throw Error('Sign in first.')
   return printCopy(win)
+ })
+ ipcMain.handle('desk:printers',async e=>{
+  if(e.sender!==win.webContents||e.senderFrame!==win.webContents.mainFrame||e.senderFrame.url!==url||!db.signedIn())throw Error('Sign in first.')
+  return paperPrinters(win)
+ })
+ ipcMain.handle('desk:printBill',async(e,job)=>{
+  if(e.sender!==win.webContents||e.senderFrame!==win.webContents.mainFrame||e.senderFrame.url!==url||!db.signedIn())throw Error('Sign in first.')
+  try{await printBill(win,job)}catch(error){log('print',error);throw Error('Printing failed.')}
  })
  ipcMain.handle('desk:output',async(e,data)=>{
   if(e.sender!==win.webContents||e.senderFrame!==win.webContents.mainFrame||e.senderFrame.url!==url||!db.signedIn())throw Error('Sign in first.')

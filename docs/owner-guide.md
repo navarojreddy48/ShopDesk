@@ -123,7 +123,7 @@ Select a bar in Sales & purchases to open comparisons for that month. The dashbo
 - Monthly comparison compares any two months from April to March. The trend table uses consecutive months. Change is unavailable for zero or negative bases. The current month is partial. Future months show only posted activity.
 - Financial performance separates combined sales and purchases from ShopDesk collections, returns, costs and recorded expense vouchers. The after-expense estimate is gross profit less those recorded expenses. It is not audited net income or a tax filing. Gross margin uses sales before GST as its denominator.
 
-Missing costs suppress affected profit estimates. Older imported bills contribute turnover without an inferred purchase cost. If the archive cannot be read, review the warning before relying on totals. Print, PDF and Excel use the existing test-copy output controls.
+Missing costs suppress affected profit estimates. Older imported bills contribute turnover without an inferred purchase cost. If the archive cannot be read, review the warning before relying on totals. Print, PDF and Excel use the usual output controls.
 
 ## ShopDesk Phase 6 · Sales invoice setup
 
@@ -131,7 +131,19 @@ Close and reopen ShopDesk with Open ShopDesk.cmd. Save your business name and GS
 
 Settings are saved with your records and included in backups. Tick Print bank details to add them to invoices that still have a balance. Product names, addresses and customer names print as recorded. Windows needs a Telugu font such as Nirmala UI.
 
-Open a ShopDesk sales invoice, select language and paper if needed, and press Ctrl+P. Check the preview and select matching paper in the printer driver. The receipt page is as long as the bill. Set the printer driver to roll paper or a custom length if it cuts early. Bills do not print a UPI payment code.
+### Print a bill in one step
+
+Choose **Save & Print** or press F10 when the bill is complete. ShopDesk saves it, sends it to the printer and opens the next bill with the cursor in the phone number.
+
+- With one paper printer on the PC, ShopDesk uses it. With more than one, it asks once. Change it in Business → Invoice printing → Bill printer.
+- If the bill is below cost, dated in the future or looks like a repeat, ShopDesk shows it first. Press F10 again to save and print.
+- If the printer fails, the bill is already saved. Fix the printer and choose Print on the bill. Do not enter it again.
+- To see each bill before it prints, choose **Show a preview first** as the bill printer.
+- **Save Invoice** saves without printing and asks you to confirm.
+
+The bill prints in the default language and paper from Invoice printing. For another language, paper or copy, open the bill from View Sales.
+
+Open a ShopDesk sales invoice, select language and paper if needed, and press Ctrl+P to print, or choose Preview to check it first. Select matching paper in the printer driver. The receipt page is as long as the bill. Set the printer driver to roll paper or a custom length if it cuts early. Bills do not print a UPI payment code.
 
 ### Half-page retail bills
 
@@ -151,7 +163,7 @@ A bill prints only what applies to it. The discount column, freight, hamali, oth
 
 ### Correcting an official bill
 
-Official bills cannot be edited after they are saved. Open the bill from View Sales, cancel it or add a return, then make a new bill. Test copies can still be edited until they have a payment, return or cancellation.
+Official bills cannot be edited after they are saved. Open the bill from View Sales, cancel it or add a return, then make a new bill. Bills saved before official billing can still be edited until they have a payment, return or cancellation.
 
 ### Official fertilizer bills
 
@@ -165,8 +177,8 @@ An official bill for a customer with a GSTIN cannot mix items with GST and items
 
 Open GST reports → GST verification and choose the year or month. Check the flagged references against the original records. The report checks standard GSTIN patterns and checksums, purchase review GSTINs, sales HSN length, supply treatment, duplicate sale references within the selected period and recalculated sale amounts. A flag can require manual review, including for unregistered suppliers. No HSN classification, rate certification, registration lookup or filing is performed. Use [GST Search Taxpayer](https://tutorial.gst.gov.in/userguide/taxpayersdashboard/Search_Taxpayer.htm) for registration checks.
 
-These features apply to ShopDesk sales invoices. Imported archive copies and supplier documents keep their existing print formats. Documents keep the test-copy label until official billing starts.
+These features apply to ShopDesk sales invoices. Imported archive copies and supplier documents keep their existing print formats.
 
 ### Checks
 
-Version 0.20.5 passed 172 automated tests, the screen workflow and the desktop runs. An earlier Electron run used an isolated workspace and verified logo upload, GST flags, preview, Excel and PDF export. Each single-item PDF had one page. No physical printer or live payment was tested.
+Version 0.20.6 passed 172 automated tests, the screen workflow and the desktop runs. An earlier Electron run used an isolated workspace and verified logo upload, GST flags, preview, Excel and PDF export. Each single-item PDF had one page. No physical printer or live payment was tested.

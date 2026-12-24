@@ -12,6 +12,7 @@ async function launch(){
  // Scripted clicks do not count as Windows activity, so the idle lock would start on an unattended PC.
  await app.evaluate(({powerMonitor})=>{powerMonitor.getSystemIdleTime=()=>0})
  const p=await app.firstWindow({timeout:10000});p.setDefaultTimeout(15000)
+ await app.evaluate(({BrowserWindow})=>{BrowserWindow.getAllWindows()[0].webContents.getPrintersAsync=async()=>[]});
  p.on('pageerror',e=>{console.log(e.message);process.exitCode=1})
  return p
 }
@@ -52,8 +53,8 @@ async function run(){
  await p.keyboard.press('Escape');await p.keyboard.press('Escape');assert.equal(await p.locator('.lockScreen[open]').count(),1)
  await fill('unlockPassword','bad');await click('Unlock');await p.locator('.lockScreen [role=alert]').waitFor();await fill('unlockPassword',pass);await click('Unlock');await p.locator('.lockScreen').waitFor({state:'detached'})
  assert.equal(await p.locator('.entryLines tbody tr').count(),1);assert.equal(await p.locator('[name=customerName]').inputValue(),'Ramesh Demo')
- // A trial bill keeps its label
- await click('Save Invoice');await click('Confirm sale');await see('TEST COPY · NOT FOR TAX USE');await see('Tax Invoice');await home()
+ // Bills carry no test label
+ await click('Save Invoice');await click('Confirm sale');await see('Original for recipient');await see('Tax Invoice');assert.equal(await p.getByText('TEST COPY').count(),0);await home()
 
  // Official billing
  await click('Business');await p.locator('[name=printBank]').check();await click('Save invoice preferences');await see('Settings saved');await home()

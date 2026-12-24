@@ -8,6 +8,7 @@ async function launch(){
  // Scripted clicks do not count as Windows activity, so the idle lock would start on an unattended PC.
  await app.evaluate(({powerMonitor})=>{powerMonitor.getSystemIdleTime=()=>0})
  const p=await app.firstWindow({timeout:10000});p.setDefaultTimeout(15000)
+ await app.evaluate(({BrowserWindow})=>{BrowserWindow.getAllWindows()[0].webContents.getPrintersAsync=async()=>[]});
  p.on('pageerror',e=>console.log(e.message))
  return p
 }
@@ -151,8 +152,8 @@ async function check(){
   await p.locator('[name=use_credit]').check();await p.locator('[name=use_cash]').uncheck()
  }
  await click('Save Invoice');await click('Confirm sale')
- await see('TEST COPY · NOT FOR TAX USE')
- await click('Back to dashboard');await click('View Sales');await click('Open');await see('TEST COPY · NOT FOR TAX USE')
+ await see('Original for recipient')
+ await click('Back to dashboard');await click('View Sales');await click('Open');await see('Original for recipient')
  const Excel=require('exceljs')
  async function save(format,name){
   const file=path.join(tmp,name+'.'+format)
@@ -168,7 +169,7 @@ async function check(){
   }else{
    const book=new Excel.Workbook();await book.xlsx.readFile(file)
    const rows=book.worksheets[0].getSheetValues()
-   assert.ok(JSON.stringify(rows).includes('TEST COPY'))
+   assert.ok(!JSON.stringify(rows).includes('TEST COPY'))
    return rows
   }
  }
@@ -286,7 +287,7 @@ async function check(){
  await click('Back to dashboard');await click('Party Name Master');await see('No customer profiles yet')
  await click('Back to dashboard');await click('Cash book');await see('Expense / Office paper')
  await click('Back to dashboard');await click('GST reports');await click('Purchase register');await see('Difference')
- await click('Back to dashboard');await click('View Sales');await click('Open');await see('TEST COPY · NOT FOR TAX USE')
+ await click('Back to dashboard');await click('View Sales');await click('Open');await see('Original for recipient')
  await see('Returned · Settled');await click('Back to dashboard');await click('Inventory');await see('Test opening')
  await click('Back to dashboard')
  const routes=await p.locator('.modules button').allTextContents()
@@ -355,12 +356,12 @@ async function check(){
  await fill('addquantity','7');await click('+ Add Item')
  assert.equal(await p.locator('[name=quantity0]').inputValue(),'5')
  assert.equal(await p.locator('[name=quantity1]').inputValue(),'2')
- await p.keyboard.press('F10');await see('Confirm & print');await p.keyboard.press('F9')
+ await p.keyboard.press('F10')
  await p.locator('.previewPages canvas').waitFor({state:'visible'});await click('Close')
  await p.keyboard.press('Control+p');await p.locator('.previewPages canvas').waitFor({state:'visible'});await click('Close')
  await click('Print');await p.locator('.previewPages canvas').waitFor({state:'visible'});await p.keyboard.press('Escape');await p.locator('.previewDialog').waitFor({state:'detached'})
  assert.equal(await p.evaluate(()=>document.activeElement.textContent.trim()),'Print','Closing the preview must return focus to its button')
- await see('TEST COPY · NOT FOR TAX USE')
+ await see('Original for recipient')
  const printLines=p.locator('.saleCopy tbody tr')
  assert.match(await printLines.nth(0).innerText(),/NEW-17/)
  assert.doesNotMatch(await printLines.nth(1).innerText(),/NO BATCH|No batch|Not recorded|Mfg |Exp |UNNUMBERED/)
@@ -378,7 +379,7 @@ async function check(){
  await click('+ Add Item');await click('Save Invoice')
  assert.equal(await p.locator('[name=customerAadhaar]').count(),0)
  await click('Confirm sale')
- await see('TEST COPY · NOT FOR TAX USE')
+ await see('Original for recipient')
  await click('Back to dashboard')
  for(const route of Object.keys(require('../build/shared/history').shortcuts)){
   await click(route)
@@ -417,7 +418,7 @@ async function check(){
  await p.locator('[name=saleItem]').press('Enter')
  assert.equal(await p.locator('[name=addrate]').inputValue(),'155')
  await click('+ Add Item');await click('Save Invoice');await click('Confirm sale')
- await see('TEST COPY · NOT FOR TAX USE')
+ await see('Original for recipient')
  await click('Back to dashboard');await click('Customers');await see('Demo buyer without phone')
  await click('Back to dashboard')
  console.log('PASS item search and customer without phone')
@@ -459,7 +460,7 @@ async function check(){
  const hsn=p.locator('[name^=invoiceHsn]')
  if(await hsn.count())await hsn.first().fill('1234')
  await fill('hamali','3');await fill('freight','2');await fill('otherCharges','1')
- await click('Save Invoice');await click('Confirm sale');await see('TEST COPY · NOT FOR TAX USE')
+ await click('Save Invoice');await click('Confirm sale');await see('Original for recipient')
  assert.match(await p.locator('.saleCopy').innerText(),/Updated village/)
  assert.match(await p.locator('.saleCopy').innerText(),/Hamali/)
  await click('Back to dashboard');await click('Inventory');await p.getByPlaceholder('Name, SKU, barcode or HSN').fill('L001')
@@ -566,7 +567,7 @@ async function check(){
   await click('Save Invoice')
   if(!creditSale)await see('Previous balance payment · UPI ₹10.00')
   await click('Confirm sale')
-  await see('TEST COPY · NOT FOR TAX USE')
+  await see('Original for recipient')
   await click('Back to dashboard')
  }
  await click('Fertilizer Sale Retail');await fill('customerPhone','9000000123');await see('Previous balance · Customer owes ₹5.00')

@@ -14,7 +14,7 @@ export function officialSaleIssue(x:{series:string,licence:string,buyer?:{name:s
  if(!x.licence.trim())return 'Enter the '+(x.series==='FW'?'wholesale':'fertilizer')+' licence number in Business. Official fertilizer bills need it.'
  return ''
 }
-// What only the owner can confirm before bills lose their test label.
+// What only the owner can confirm before official billing.
 export const ownerChecks=[
  ['format','My accountant has approved a printed sample bill, including its title, GST and HSN summary.'],
  ['rates','My accountant has checked the GST rate and HSN list.'],

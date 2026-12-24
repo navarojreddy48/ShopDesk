@@ -1,13 +1,13 @@
 {
  "name": "shopdesk",
- "version": "0.20.5",
+ "version": "0.20.6",
  "private": true,
  "main": "build/desktop/main.js",
  "scripts": {
   "build": "tsc && rsbuild build",
   "start": "npm run build && electron .",
   "test": "npm run build && node --test tests/abuse.cjs tests/controls.cjs tests/backupLock.cjs tests/yearOpening.cjs tests/hardening.cjs tests/entryChecks.cjs tests/ageing.cjs tests/hsn.cjs tests/core.cjs tests/recovery.cjs tests/inventory.cjs tests/parties.cjs tests/purchases.cjs tests/sales.cjs tests/settlement.cjs tests/reports.cjs tests/cash.cjs tests/tax.cjs tests/history.cjs tests/master.cjs tests/migration.cjs tests/legacy.cjs && node tests/ui.cjs",
-  "smoke": "node tests/smoke.cjs && node tests/year-smoke.cjs && node tests/controls-smoke.cjs",
+  "smoke": "node tests/smoke.cjs && node tests/year-smoke.cjs && node tests/controls-smoke.cjs && node tests/print-smoke.cjs",
   "dist": "npm run build && electron-builder --win nsis --x64 --publish never && node tests/packaged.cjs"
  },
  "dependencies": {

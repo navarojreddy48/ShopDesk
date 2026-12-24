@@ -32,7 +32,7 @@ export function EntryKeys({buy,review,busy,edit,fresh,step,print}:Keys){
      const inputs=Array.from(form.querySelectorAll<HTMLElement>('input:not(:disabled):not([readonly]),select:not(:disabled)')).filter(x=>x.offsetWidth)
      const next=inputs[inputs.indexOf(field)+1]
      if(next){next.focus();if(next instanceof window.HTMLInputElement)next.select()}
-     else form.querySelector<HTMLButtonElement>('[data-submit]')?.focus()
+     else form.querySelector<HTMLButtonElement>('[data-print]:enabled,[data-submit]')?.focus()
     }
     return
    }
@@ -56,6 +56,6 @@ export function EntryKeys({buy,review,busy,edit,fresh,step,print}:Keys){
   return ()=>{form.removeEventListener('focusin',track);window.removeEventListener('keydown',key)}
  })
  const keys=review?[['Escape','Edit'],['F9','Confirm']]:[['F2','Product'],['F3',buy?'Supplier':'Customer'],['F4','Batch'],...(fresh?[['F5','New']]:[]),...(step?[['F6','Previous'],['F7','Next']]:[]),['F8',buy?'Amount / note':'Payment'],['F9','Review']]
- if(print)keys.push(['F10',review?'Confirm & print':'Review & print'])
+ if(print)keys.push(['F10','Save & print'])
  return <div className="entryKeys" ref={bar} aria-label="Keyboard shortcuts">{keys.map(([key,label])=><button key={key} type="button" className="secondary" disabled={busy} onClick={()=>window.dispatchEvent(new KeyboardEvent('keydown',{key}))}><kbd>{key==='Escape'?'Esc':key}</kbd>{label}</button>)}</div>
 }

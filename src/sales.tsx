@@ -19,11 +19,11 @@ import {yearName} from '../shared/yearOpening'
 import {emptyFilter} from '../shared/history'
 import {Copy,Totals,series} from './invoiceCopy'
 import {states} from '../shared/states'
-import {Office} from './office'
+import {Office,usePrinters} from './office'
 import {account} from '../shared/settlement'
 import {FollowUp,balanceText} from './settlement'
-import {useContext,useMemo,useRef,useState} from 'react'
-import {Trash2,Search,Save} from 'lucide-react'
+import {useContext,useEffect,useMemo,useRef,useState} from 'react'
+import {Trash2,Search,Save,Printer} from 'lucide-react'
 import {localPlace,supplyIssue,calculate,rupees,seriesFor,type Draft,type Invoice} from '../shared/sales'
 import type {View,Command} from '../shared/types'
 type Props={initial?:string,returns?:boolean,v:View,busy:boolean,history:boolean,send:(c:Command,d?:unknown)=>Promise<boolean>}
@@ -38,18 +38,27 @@ export function SalesDesk(props:Props){
  const {v,history}=props
  const [earlier,seeEarlier]=useState(false)
  const [session,restart]=useState(0),[printing,print]=useState(false)
+ const {target}=usePrinters(useContext(Office).printer),[quick,setQuick]=useState(''),[last,remember]=useState<{request:string,text:string}>()
  const [filters,changeFilters]=useState(emptyFilter),[chosen,pick]=useState('')
+ // After a printed bill the next customer can be typed straight away.
+ useEffect(()=>{if(last&&!chosen)document.querySelector<HTMLInputElement>('[name=customerPhone]')?.focus()},[last,chosen])
  useRecordScroll(!!chosen)
  if(!history&&v.originalError&&!v.profile?.billing)return <article>Legacy invoice numbers unavailable. Check the archive before posting a sale.</article>
  if(!v.profile!.active)return <article>Select a financial year under Business first.</article>
  if(!history&&v.preferences?.numbers?.confirm)return <article><h3>Confirm bill numbers first</h3><p>Older records were put back. Enter the last printed bill numbers in Safety & settings, under Business Management, so no number is issued twice.</p></article>
  const one=v.sales!.find(s=>s.draft.request===chosen)
- if(one)return <><button className="secondary" onClick={()=>pick('')}>{history?'Back to invoices':'New sale'}</button><FollowUp {...props} s={one}><Copy v={v} key={one.number} net={account(one,v.settlements!).net} autoPrint={printing} s={one} status={account(one,v.settlements!).status}/></FollowUp></>
+ if(one&&quick)return <><p role="status">Printing {one.number}…</p><Copy v={v} key={one.number+quick} net={account(one,v.settlements!).net} s={one} status={account(one,v.settlements!).status} quick={{printer:quick,done:failed=>{
+  setQuick('')
+  if(failed){remember({request:chosen,text:one.number+' is saved, but it did not print. Check the printer, then choose Print.'});return}
+  remember({request:chosen,text:one.number+' · '+one.customer+' · '+fmt(one.result.total)+' sent to '+quick+'.'});pick('');restart(x=>x+1)
+ }}}/></>
+ if(one)return <>{!history&&last?.request===chosen&&<p role="alert">{last.text}</p>}<button className="secondary" onClick={()=>pick('')}>{history?'Back to invoices':'New sale'}</button><FollowUp {...props} s={one}><Copy v={v} key={one.number} net={account(one,v.settlements!).net} autoPrint={printing} s={one} status={account(one,v.settlements!).status}/></FollowUp></>
  const crossing=props.returns&&!!v.yearPlan?.revision&&!!window.priorEntries
  if(history&&crossing)return <><div className="actions tabs outputTools" role="group" aria-label="Sales year">{[false,true].map(x=><button key={String(x)} aria-pressed={x===earlier} className={x===earlier?'':'secondary'} onClick={()=>seeEarlier(x)}>Sales in FY {yearName(v.profile!.active!-(x?1:0))}</button>)}</div>
  {earlier?<PriorReturns v={v} busy={props.busy} send={props.send}/>:<HistoryDesk v={v} open={pick} returns saved={filters} remember={changeFilters}/>}</>
  if(history)return <HistoryDesk v={v} open={pick} returns={props.returns} saved={filters} remember={changeFilters}/>
- return <Register key={session} {...props} fresh={()=>restart(x=>x+1)} posted={(id,p)=>{print(!!p);pick(id)}}/>
+ return <>{last&&<div className="lastBill" role="status"><span>{last.text}</span><button className="secondary" onClick={()=>{const id=last.request;remember(undefined);print(false);pick(id)}}>Open bill</button></div>}
+ <Register key={session} {...props} fresh={()=>{remember(undefined);restart(x=>x+1)}} posted={(id,p)=>{remember(undefined);print(!!p&&!target);setQuick(p?target:'');pick(id)}}/></>
 }
 function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>void,editing?:Invoice,posted:(id:string,print?:boolean)=>void}){
  const [d,set]=useState(()=>{if(editing)return editing.draft;const d=blank(v);return {...d,series:initial||d.series}}),[q,search]=useState(''),[review,confirm]=useState(false),[error,warn]=useState('')
@@ -228,7 +237,10 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
  }):[]
  const losses=estimates.flatMap((x,i)=>x&&x.cost>x.base?[lots.find(b=>b.id===d.lines[i].lot)?.p.name||'Line '+(i+1)]:[])
  const duplicate=r&&d.lines.length&&!creating?repeatSale(v,d,r.total):undefined
- const [toPrint,setPrint]=useState(false)
+ const cautions=!!losses.length||futureDate(d.date)||!!duplicate
+ const [toPrint,setPrint]=useState(false),printers=usePrinters(useContext(Office).printer),[choosing,askPrinter]=useState(false),[awaiting,printAfter]=useState(false)
+ // Choosing the printer carries on with the bill that was waiting for it.
+ useEffect(()=>{if(awaiting&&!busy&&printers.target){printAfter(false);printBillNow()}},[awaiting,busy,printers.target])
  const nextNo=editing?.number??billNumber(v.profile!.billing||{},d.series,sequence)
  const retail=!editing&&d.series.endsWith('R')
  const [lookupNo,typeNo]=useState<string>(),[opened,openBill]=useState(''),[lookupError,reportLookup]=useState('')
@@ -273,6 +285,10 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
   typeNo(next);reportLookup(refs.length?'':'No previous bills in this series.')
   formRef.current?.querySelector<HTMLInputElement>('#invoiceNo')?.focus()
  }
+ function printBillNow(){
+  if(!formRef.current?.querySelector<HTMLButtonElement>('[data-submit]:enabled'))return
+  printNow.current=true;formRef.current.requestSubmit();printNow.current=false
+ }
  return <form ref={formRef} className="register entryWork sellWork" onSubmit={async e=>{
   e.preventDefault()
   if(retail&&lookupNo!==undefined&&lookupNo!==nextNo){findBill();return}
@@ -289,7 +305,9 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
   if(formal)return warn(formal)
   if(!selectedMethods.length||r.due!==cents(amounts.credit))return warn('Payment amounts must equal the bill total. Tick Credit for a balance due later.')
   if(r.due<0||r.due&&!d.party&&!creating)return warn(r.due<0?'Payments exceed the bill.':'Select a customer for credit or pay in full.')
-  if(!review){setPrint(printNow.current);reveal(undefined);confirm(true);warn('');return}
+  if(printNow.current&&printers.choose){askPrinter(true);return}
+  // Save & print is one step. A bill with a warning is shown for confirmation first.
+  if(!review&&!(printNow.current&&!cautions)){setPrint(printNow.current);reveal(undefined);confirm(true);warn('');return}
   const shouldPrint=toPrint||printNow.current
   const parts=plan.parts.map(part=>({...part,invoice:v.sales?.find(s=>s.number===part.invoice)?.internalNumber||part.invoice}))
   if(await send('sale',{...d,...(collection?{collection:{method:collection.method,amount:received,parts}}:{}),cash:amounts.cash,upi:amounts.upi,card:amounts.card,...(editing?{revision:editing.versions?.length||0}:{}),invoiceHsn:Object.fromEntries(missing.map(p=>[p.id,codes[p.id]])),
@@ -305,10 +323,8 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
    <small title="Current purchase rates are treated as GST-inclusive">Excl. GST · Current cost</small></>}
  </div>
 </div>}
- <EntryKeys review={review} busy={busy} fresh={fresh?()=>{if(draft.clear())fresh()}:undefined} step={retail?step:undefined} edit={()=>{confirm(false);setPrint(false);printNow.current=false}} print={editing?undefined:()=>{
-  if(!formRef.current?.querySelector<HTMLButtonElement>('[data-submit]:enabled'))return
-  printNow.current=true;formRef.current.requestSubmit();printNow.current=false
- }}/>
+ <EntryKeys review={review} busy={busy} fresh={fresh?()=>{if(draft.clear())fresh()}:undefined} step={retail?step:undefined} edit={()=>{confirm(false);setPrint(false);printNow.current=false}} print={editing?undefined:printBillNow}/>
+ {choosing&&printers.choose&&<article className="printerChoice"><h3>Choose the printer for bills</h3><p>The bill prints as soon as you choose. You only do this once. Change it later in Business, under Invoice printing.</p><div className="actions">{printers.names.map(n=><button type="button" key={n} disabled={busy} onClick={async()=>{if(await send('preferences',{printer:n})){askPrinter(false);printAfter(true)}}}>{n}</button>)}<button type="button" className="secondary" onClick={()=>askPrinter(false)}>Not now</button></div></article>}
  <fieldset disabled={busy||review}>
  <article><h3 className={editing?'editTitle':''}>{editing?'Edit bill '+editing.number:'Invoice Details'}</h3><div className="entryGrid invoiceFields">
  <div className="billLookup"><label htmlFor="invoiceNo">Invoice No</label>
@@ -465,8 +481,7 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
  {!!r?.rounding&&<div>Round-off<strong>{fmt(r.rounding)}</strong></div>}
  <div>Grand Total<strong>{fmt(r?.total||0)}</strong></div></div></article>}
  {(error||problem||formal)&&<p role="alert">{error||problem||formal}</p>}
- <div className="actions saleSave">{review&&<button type="button" className="secondary" onClick={()=>{confirm(false);setPrint(false);printNow.current=false}}>Edit sale</button>}<button data-submit disabled={busy||!r}><Save size={16}/>{editing?(review?'Confirm changes':'Review changes'):(review?(toPrint?'Confirm & print':'Confirm sale'):'Save Invoice')}</button></div>
- {!official&&<small className="testHint">Test workspace</small>}
+ <div className="actions saleSave">{review&&<button type="button" className="secondary" onClick={()=>{confirm(false);setPrint(false);printNow.current=false}}>Edit sale</button>}{!editing&&!review&&<button data-print type="button" disabled={busy||!r} onClick={printBillNow}><Printer size={16}/>Save & Print</button>}<button data-submit className={editing||review?undefined:'secondary'} disabled={busy||!r}><Save size={16}/>{editing?(review?'Confirm changes':'Review changes'):(review?(toPrint?'Confirm & print':'Confirm sale'):'Save Invoice')}</button></div>
  </form>
 }
 

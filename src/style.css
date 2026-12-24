@@ -486,8 +486,10 @@ dialog.purchaseProductEditor{width:min(880px,96vw);max-height:92vh;padding:0}
 .portalDesk main .sellWork .saleSummary strong{font-size:17px;color:#0f172a}
 .portalDesk main .sellWork .saleSummary>div>div:last-child strong{color:#047857;font-size:21px}
 .portalDesk main .sellWork .saleSave{grid-column:3;margin:0;align-self:stretch}
-.portalDesk main .sellWork .saleSave [data-submit]{height:100%;min-height:42px;padding-inline:22px}
-.sellWork .testHint{order:3}
+.portalDesk main .sellWork .saleSave :is([data-submit],[data-print]){height:100%;min-height:42px;padding-inline:22px}
+.lastBill{display:flex;align-items:center;gap:12px;margin-bottom:10px;padding:8px 14px;border:1px solid var(--brand);border-radius:8px;background:white}
+.layout main>.lastBill[role=status]{position:static;max-width:none;box-shadow:none;margin:0 0 10px}
+.lastBill span{flex:1}
 .sellWork>[role=alert]{order:1}
 .portalDesk main .sellWork:has(fieldset:disabled) .saleSave{grid-column:1/-1}
 .portalDesk main .sellWork .invoiceTotals{grid-template-columns:repeat(auto-fit,minmax(98px,1fr));gap:6px;margin:3px 0}
@@ -510,8 +512,8 @@ dialog.purchaseProductEditor{width:min(880px,96vw);max-height:92vh;padding:0}
 .portalDesk main .purchaseCounts b{font-size:15px;margin:0}
 .buyHistory summary{cursor:pointer;color:#385478;font-weight:500;padding:4px 0}
 .portalDesk main .entryWork .nameResults{max-height:min(220px,30vh);z-index:10}
-.portalDesk main .entryWork [data-submit]{background:var(--brand);font-weight:600}
-.portalDesk main .entryWork [data-submit]:hover{background:var(--brand-dark)}
+.portalDesk main .entryWork [data-submit]:not(.secondary){background:var(--brand);font-weight:600}
+.portalDesk main .entryWork [data-submit]:not(.secondary):hover{background:var(--brand-dark)}
 @media(max-width:960px){
 .portalDesk main .sellWork fieldset>article:nth-child(3) .saleFields{grid-template-columns:repeat(4,minmax(0,1fr))}
 .portalDesk main .sellWork .saleSummary>div{gap:6px}
@@ -526,7 +528,6 @@ dialog.purchaseProductEditor{width:min(880px,96vw);max-height:92vh;padding:0}
 .portalDesk main .buyWork .purchaseHeader .actions{flex-wrap:wrap}
 .portalDesk main .sellWork .saleSummary>div>div:last-child{border:0;padding:0;margin:0;font-size:13px}
 .portalDesk main .sellWork .saleSummary>div>div{align-content:center}
-.portalDesk main .sellWork .testHint{font-weight:400}
 .portalDesk main .entryWork .batchDates,.portalDesk main .entryWork small{font-weight:400}
 .portalDesk main .entryWork .buyline button[data-add] span{font-size:12px}
 .portalDesk main .entryWork .entryKeys{position:relative}
@@ -560,7 +561,6 @@ dialog.purchaseProductEditor{width:min(880px,96vw);max-height:92vh;padding:0}
 .portalDesk main .entryWork .saleOptions{margin-top:2px}
 .portalDesk main .entryWork .invoiceTotals{font-size:12px}
 .portalDesk main .sellWork .stocktable{max-height:clamp(98px,calc(100vh - 460px),200px)}
-.portalDesk main .sellWork .testHint{display:none}
 }
 }
 @media screen{

@@ -11,6 +11,8 @@ const shapes={
  floors:z.record(z.string().regex(/^\d{4}\/[A-Z]{2}$/),count),
  numbering:z.strictObject({since:z.iso.datetime(),years:z.array(z.number().int())}),
  offsite:z.strictObject({folder:z.string().min(1).max(1000),sameDisk:z.boolean().nullable(),set:z.iso.datetime(),last:z.iso.datetime().optional(),file:z.string().max(200).optional(),failed:z.string().max(200).optional()}),
+ // Printers belong to this computer, so the choice does not travel in backups.
+ printer:z.string().max(300),
  version:z.string().max(40),
  held:z.literal(true)
 }
@@ -18,6 +20,7 @@ type Shapes=typeof shapes
 export type Settings={[K in keyof Shapes]:z.infer<Shapes[K]>}
 export const portable=['invoice','idle','books','official','floors'] as const
 export const portableSettings=z.strictObject({invoice:shapes.invoice,idle:shapes.idle,books:shapes.books,official:shapes.official,floors:shapes.floors}).partial()
+export const preferenceInput=z.strictObject({invoice:shapes.invoice,idle:shapes.idle,printer:shapes.printer}).partial()
 export const settingsTable='CREATE TABLE IF NOT EXISTS app_settings(name TEXT PRIMARY KEY,data TEXT NOT NULL) STRICT; CREATE TABLE IF NOT EXISTS secret_key(id INTEGER PRIMARY KEY CHECK(id=1),sealed BLOB NOT NULL) STRICT'
 
 export function readSetting<K extends keyof Shapes>(db:DatabaseSync,name:K):Settings[K]|undefined{

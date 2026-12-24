@@ -8,7 +8,7 @@ import {placeText,stateText} from '../shared/states'
 import {amountInWords} from '../shared/words'
 import {printedDetails} from '../shared/stockFlow'
 import {rupees as fmt,type Draft,type Invoice} from '../shared/sales'
-import {Office,TrialLabel} from './office'
+import {Office,receiptLength,sendBill} from './office'
 import {Output} from './output'
 export const series={FR:'Fertilizer retail',FW:'Fertilizer wholesale',PR:'Pesticide retail',PW:'Pesticide wholesale',SR:'Seed retail',SW:'Seed wholesale',OR:'Other retail',OW:'Other wholesale'}
 const teLabels:Record<string,string>={Gross:'మొత్తం',Hamali:'హమాలి',Freight:'రవాణా','Other charges':'ఇతర ఖర్చులు',Discount:'తగ్గింపు','Net before tax':'పన్ను ముందు విలువ','Round-off':'సవరణ',Total:'చెల్లించవలసిన మొత్తం',Cash:'నగదు',Card:'కార్డు','Due at sale':'అమ్మకం సమయంలో బాకీ','Taxable value':'పన్ను విలువ','Exempt value':'పన్ను లేని విలువ','Balance now':'ప్రస్తుత బాకీ','Part paid':'కొంత చెల్లించారు',Paid:'చెల్లించారు',Unpaid:'బాకీ',Cancelled:'రద్దు',Returned:'వాపసు','Part returned':'పాక్షిక వాపసు'}
@@ -38,7 +38,7 @@ function usePageRules(paper:string,number:string,single:boolean){
   const fit=()=>{
    // A receipt is one long strip, so its page is made as tall as the bill. A fixed page would cut items apart.
    const tall=Math.max(...[...sheet.current!.querySelectorAll<HTMLElement>('.billBody')].map(x=>x.offsetHeight))
-   css.replaceSync(paper==='80'?'@media print{@page receipt{size:80mm '+Math.max(100,Math.ceil(tall/96*25.4)+24)+'mm;margin:4mm}}':
+   css.replaceSync(paper==='80'?'@media print{@page receipt{size:80mm '+receiptLength(tall)+'mm;margin:4mm}}':
     paper==='Half'?'':'@media print{@page{@bottom-right{vertical-align:top;padding-top:1.5mm;font:8pt Arial;content:'+JSON.stringify(number)+(single?'" · Page " counter(page) " of " counter(pages)':'')+'}}}')
   }
   document.adoptedStyleSheets=[...document.adoptedStyleSheets,css]
@@ -63,7 +63,7 @@ function BillPage({bill:{s,status,net,events},name,te,small,account,footer,next,
  const heads=[t('Product / HSN / Batch','వస్తువు / HSN / బ్యాచ్'),t('Qty','పరిమాణం'),t('Rate','ధర')+(taxed&&d.inclusive?t(' (incl. GST)',' (GST సహా)'):''),...(extra?[extra]:[]),...(taxed?[mixed?t('Value','విలువ'):t('Taxable','పన్ను విలువ'),local?'CGST / SGST':'IGST']:[]),t('Amount','మొత్తం')]
  const place=d.place&&t('Place of supply','సరఫరా స్థలం')+' '+placeText(d.place)
  return <div className={'billBody'+(next?' nextCopy':'')+(tight?' tight tight'+tight+(tight>3?' tight3':''):'')} data-bill={s.number} data-tight={tight}>
- <div className="billTitle"><h3>{invoiceTitle(s)}</h3><Office.Provider value={{...office,official:!!s.official}}><TrialLabel/></Office.Provider>{status==='Cancelled'&&<strong className="billVoid">{t('CANCELLED · DO NOT PAY','రద్దు చేయబడింది · చెల్లించవద్దు')}</strong>}<span>{name}</span></div>
+ <div className="billTitle"><h3>{invoiceTitle(s)}</h3>{status==='Cancelled'&&<strong className="billVoid">{t('CANCELLED · DO NOT PAY','రద్దు చేయబడింది · చెల్లించవద్దు')}</strong>}<span>{name}</span></div>
  <header className="billBrand">{prefs.logo&&<img alt="" src={prefs.logo}/>}<div><h2>{s.shop}</h2><p>{s.address}</p>{s.gstin&&<p>GSTIN {s.gstin}{stateText(s.gstin.slice(0,2))&&' · '+t('State','రాష్ట్రం')+' '+stateText(s.gstin.slice(0,2))}</p>}{(s.licence||contacts.length>0)&&<p>{[s.licence&&t('Licence no.','లైసెన్స్ నం.')+' '+s.licence,contacts.length&&t('Contact','ఫోన్')+': '+contacts.join(' | ')].filter(Boolean).join(' · ')}</p>}</div>
  <div><h3>{t('Invoice','బిల్లు')} {s.number}</h3><p>{showDate(d.date)} · {te?teLabels[status]||status:status}</p><p>{te?({F:'ఎరువులు',P:'పురుగుమందులు',S:'విత్తనాలు',O:'ఇతర'}[d.series[0]]||d.series)+' · '+(d.series.endsWith('W')?'టోకు':'చిల్లర'):series[d.series as keyof typeof series]} · {!taxed?(s.gstin?t('Exempt or nil-rated supply, no GST charged','పన్ను లేని సరఫరా, GST వసూలు చేయలేదు'):t('Non-GST','GST లేదు')):(local?'CGST + SGST':'IGST')+' '+(d.inclusive?t('inclusive','సహా'):t('exclusive','అదనం'))}</p></div></header>
  <div className="billBuyer">{events.length>0&&<p>{t('Status on','స్థితి')} {showDate(today())}: {te?teLabels[status]||status:status} · {events.length>3?t('latest ','')+events.slice(-3).join(', '):events.join(', ')}</p>}
@@ -85,12 +85,20 @@ function BillPage({bill:{s,status,net,events},name,te,small,account,footer,next,
  <div className="billSign">{d.series[0]==='F'&&<p>{t('Purchaser’s signature','కొనుగోలుదారు సంతకం')}</p>} <p>{t('For','తరఫున')} {s.shop}<br/><br/>{t('Authorised signature','అధీకృత సంతకం')}</p></div></div>
  </div>
 }
-export function Copy({s,status,autoPrint,net,v}:Omit<Bill,'events'>&{autoPrint?:boolean,v?:View}){
+export type Quick={printer:string,done:(failed:boolean)=>void}
+export function Copy({s,status,autoPrint,net,v,quick}:Omit<Bill,'events'>&{autoPrint?:boolean,v?:View,quick?:Quick}){
  const office=useContext(Office),prefs=office.invoice,retail=s.draft.series.endsWith('R')
  const [footer,change]=useState(''),[account,load]=useState('')
  const [chosen,setPaper]=useState<string>(prefs.paper==='Half'&&!retail?'A4':prefs.paper),[te,language]=useState(prefs.telugu),[mark,label]=useState<Copies>('original'),[other,share]=useState('')
  const [tall,flag]=useState<string[]>([])
- useEffect(()=>{if(prefs.bank)window.bankAccount?.().then(load).catch(()=>{})},[prefs.bank])
+ const [ready,settled]=useState(!prefs.bank||!window.bankAccount),sent=useRef(false)
+ useEffect(()=>{if(prefs.bank)window.bankAccount?.().then(load).catch(()=>{}).finally(()=>settled(true))},[prefs.bank])
+ // Prints once the bill has its bank details and has settled at the size that fits the page.
+ useEffect(()=>{
+  if(!quick||!ready||sent.current)return
+  const wait=setTimeout(()=>{sent.current=true;sendBill(quick.printer).then(()=>quick.done(false),()=>quick.done(true))},150)
+  return ()=>clearTimeout(wait)
+ },[ready,tall,account])
  // A bill that is taller than half a sheet is set closer in steps, down to a size that is still easy to read.
  // One that is too tall even then is never cut. It prints on full A4 instead.
  const keyOf=(number:string,level:number)=>[number,level,te,footer,account,prefs.logo.length].join('|')
@@ -129,7 +137,7 @@ export function Copy({s,status,autoPrint,net,v}:Omit<Bill,'events'>&{autoPrint?:
  <label className="outputTools">Copy<select name="invoiceCopy" value={mark} onChange={e=>label(e.target.value as Copies)}><option value="original">Original</option><option value="duplicate">Duplicate</option><option value="triplicate">Triplicate</option><option value="both">Original + duplicate</option><option value="three">All three</option></select></label>
  <label className="outputTools">Language<select name="invoiceLanguage" value={te?'te':'en'} onChange={e=>language(e.target.value==='te')}><option value="en">English</option><option value="te">తెలుగు</option></select></label>
  {half&&<label className="outputTools">Other half of the sheet<select name="otherHalf" value={other} onChange={e=>share(e.target.value)}><option value="">Leave empty</option><option value="lower">Leave empty, print on the lower half</option>{names.length===1&&mark!=='triplicate'&&<option value="shop">Shop copy of this bill</option>}{names.length===1&&mates.map(x=><option key={x.number} value={x.number}>{x.number} · {x.customer}</option>)}</select></label>}
- <Output paper={chosen} half={retail} onPaper={setPaper} autoPrint={autoPrint} invoice title={s.number} official={!!s.official}/></div>
+ <Output paper={chosen} half={retail} onPaper={setPaper} autoPrint={autoPrint} invoice title={s.number}/></div>
  {chosen==='Half'&&!half&&<p className="outputTools" role="status">This bill is too long for half a page, so it prints on full A4.</p>}
  {mate&&!fits(mate)&&<p className="outputTools" role="status">{mate.number} is too long for half a page. Print it separately.</p>}
  {(office.contacts||[]).length<2&&<p className="outputTools" role="status">Add both shop mobile numbers in Business so that they print on every bill.</p>}

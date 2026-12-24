@@ -29,7 +29,7 @@ import {openYear,yearPlan} from './yearOpening'
 import {available} from '../shared/master'
 import {backupPasswordProblem} from '../shared/backupPassword'
 import {futureDate} from '../shared/entryChecks'
-import {readSetting,writeSetting,settingsTable,lastNumbers,raiseFloors,portableSettings} from './settings'
+import {readSetting,writeSetting,settingsTable,lastNumbers,raiseFloors,preferenceInput} from './settings'
 import {copyBeforeUpgrade,returnedBefore,upgradeCopies} from './upgrades'
 import {checkEntryDate,entryDates} from './entryGuard'
 import {copiedToday} from './offsite'
@@ -224,7 +224,7 @@ export class Store{
   const files=this.recovery.list()
   const offsite=readSetting(this.db,'offsite'),waiting=readSetting(this.db,'numbering')
   const now=this.now().getTime()
-  const preferences={idle:this.idleMinutes(),books:readSetting(this.db,'books')?.through,invoice:readSetting(this.db,'invoice'),official:readSetting(this.db,'official'),encryption:this.machine.encryption,
+  const preferences={idle:this.idleMinutes(),printer:readSetting(this.db,'printer'),books:readSetting(this.db,'books')?.through,invoice:readSetting(this.db,'invoice'),official:readSetting(this.db,'official'),encryption:this.machine.encryption,
    offsite:offsite&&{folder:offsite.folder,sameDisk:offsite.sameDisk,last:offsite.last,failed:offsite.failed,missed:!copiedToday(offsite.last,now)&&now-Date.parse(offsite.last||offsite.set)>36*3600000},
    ...(year?{numbers:{confirm:!!waiting?.years.includes(year),last:lastNumbers(this.db,year)}}:{}),
    upgrades:upgradeCopies(this.path)}
@@ -326,8 +326,9 @@ export class Store{
    if(closed)this.audit(closed)
    switch(cmd){
     case 'preferences':{
-     const a=portableSettings.pick({invoice:true,idle:true}).parse(input)
+     const a=preferenceInput.parse(input)
      if(a.invoice)writeSetting(this.db,'invoice',a.invoice)
+     if(a.printer!==undefined)writeSetting(this.db,'printer',a.printer||undefined)
      if(a.idle!==undefined){writeSetting(this.db,'idle',a.idle);this.audit(a.idle?'Screen locks after '+a.idle+' idle minutes':'Automatic screen lock turned off')}
      break
     }

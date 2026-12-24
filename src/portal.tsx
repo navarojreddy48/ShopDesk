@@ -76,7 +76,7 @@ export function Dashboard({v,go,change,logout,lock,open}:{lock:()=>void,open:(i:
   ...(v.originals||[]).filter(x=>x.type==='SV'||x.type==='SR').reverse().map(x=>({date:x.date,label:x.ref,party:x.party,value:x.type==='SR'?-x.amount:x.amount}))]
   .sort((a,b)=>b.date.localeCompare(a.date)).slice(0,4)
  return <div className="home"><header><PortalBrand shop={v.shop}/><div className="owner"><b>{v.me!.name}</b><button className="secondary" onClick={change}><CalendarDays size={16}/>{yearName(year)}</button><button className="secondary" onClick={lock}><LockKeyhole size={16}/>Lock</button><button className="secondary" onClick={logout}><LogOut size={16}/>{v.automatic?'Sign out until restart':'Sign out'}</button></div></header>
- <main><div className="dashTitle"><div><h2>Dashboard Overview</h2><p>{today.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}{v.preferences?.official?'':' · Test workspace'}</p></div><Launch go={go}/></div>
+ <main><div className="dashTitle"><div><h2>Dashboard Overview</h2><p>{today.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p></div><Launch go={go}/></div>
  {!m&&<p>Showing totals for the whole year. Choose the current year for daily figures.</p>}
  <YearNotice v={v} go={go}/>
  <BackupNotice v={v} go={go}/>
@@ -95,5 +95,5 @@ export function Dashboard({v,go,change,logout,lock,open}:{lock:()=>void,open:(i:
  {!!v.originals?.length&&<div className="liveStrip"><strong>Net sales this year {money(r.total.sales-r.total.credits)}</strong><button onClick={()=>go('Invoices')}>{v.originals.filter(x=>x.type==='SV').length} original sales</button><button onClick={()=>go('View Purchases')}>{v.originals.filter(x=>x.type==='DR').length} goods receipts</button><button onClick={()=>go('Products')}>{v.inventory!.products.length} products</button><button onClick={()=>go('Account Master')}>{v.book!.people.length} contacts</button></div>}
  <h2>System Modules</h2>
  <div className="modules">{groups.map(([name,Icon,color,links])=><article key={name}><h3><Icon className={color}/>{name}</h3>{links.map(n=><button key={n} onClick={()=>go(n)}>{n}<ArrowUpRight size={15}/></button>)}</article>)}</div>
- <footer>ShopDesk 0.20.5</footer></main></div>
+ <footer>ShopDesk 0.20.6</footer></main></div>
 }
