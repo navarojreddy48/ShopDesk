@@ -93,3 +93,19 @@ test('status is unpaid, part paid or paid',t=>{
  assert.equal(now(),'Unpaid');v=ok('settle',payment('Collect',0,'60'));assert.equal(now(),'Part paid')
  v=ok('settle',payment('Collect',1,'40'));assert.equal(now(),'Paid')
 })
+test('any order of partial returns gives back exactly the bill, never more',t=>{
+ const {plan}=require('../build/shared/settlement'),{shopContacts}=require('../build/shared/invoiceFormat')
+ const split=[['4'],['1','1','1','1'],['1','3'],['2','1','1'],['0.5','3.5']]
+ for(const inclusive of [true,false])for(const [a,b] of [['5','18'],['5','0'],['12','12']])for(const parts of split){
+  const d=sale({series:'FR',inclusive,cash:'0',hamali:'60',freight:'250.35',discount:'25',round:true,lines:[line({quantity:'4',rate:'266.50',gst:a}),line({lot:2,quantity:'2',rate:'1700',gst:b,discount:'50'})]})
+  const s={number:'FR/1',details:[{},{}],draft:d,rule:2,result:calculate(d)},history=[]
+  const back=(q,last)=>{const input={...entry('Return',history.length),invoice:'FR/1',quantities:last?['0',q]:[q,'0']},p=plan(s,history,input);history.push({number:'CN/'+history.length,input,...p,movements:[],rule:2})}
+  for(const q of parts)back(q)
+  const sum=k=>history.reduce((n,e)=>n+e.parts.filter(p=>p.index===0).reduce((m,p)=>m+p[k],0),0)
+  for(const k of ['base','cg','sg','ig'])assert.equal(sum(k),s.result.lines[0][k])
+  back('1',true);assert.ok(account(s,history).credited<s.result.total);back('1',true)
+  assert.equal(account(s,history).credited,s.result.total)
+ }
+ assert.deepEqual(shopContacts({phone:'00000 00001',legacyProfile:{alternate:'0000000002'}}),['00000\u00a000001','0000000002'])
+ assert.deepEqual(shopContacts({phone:'0000000001',legacyProfile:{alternate:'+91 0000000001'}}),['0000000001']);assert.deepEqual(shopContacts({phone:'',legacyProfile:{alternate:'NIL'}}),[])
+})

@@ -139,6 +139,14 @@ Retail bills (FR, PR, SR and OR) print on the upper half of an A4 sheet, with a 
 
 A bill that is too long for half a page prints on full A4 instead. ShopDesk tells you when this happens and never shrinks or cuts the bill. About three to five items fit, depending on the charges, the payment code and the length of the names.
 
+### Shop contact numbers
+
+Enter both shop mobile numbers under Business details. They print on every bill, copy, credit note and receipt. Reprints of older bills show the current numbers. A bill reminds you on screen if a number is missing.
+
+### Discounts on a bill
+
+**Item** is the discount entered for that item. **Bill** is its share of the discount entered for the whole bill, divided by value after item discounts. Freight, hamali and other charges are shared the same way.
+
 ### Correcting an official bill
 
 Official bills cannot be edited after they are saved. Open the bill from View Sales, cancel it or add a return, then make a new bill. Test copies can still be edited until they have a payment, return or cancellation.
@@ -151,4 +159,4 @@ These features apply to ShopDesk sales invoices. Imported archive copies and sup
 
 ### Checks
 
-Version 0.20.0 passed 170 automated tests, the screen workflow and the desktop runs. An earlier Electron run used an isolated workspace and verified logo upload, GST flags, preview, Excel and PDF export. Each single-item PDF had one page and a decodable QR for FR/1 and INR 2.00. No physical printer or live payment was tested.
+Version 0.20.1 passed 171 automated tests, the screen workflow and the desktop runs. An earlier Electron run used an isolated workspace and verified logo upload, GST flags, preview, Excel and PDF export. Each single-item PDF had one page and a decodable QR for FR/1 and INR 2.00. No physical printer or live payment was tested.

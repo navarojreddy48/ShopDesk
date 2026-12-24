@@ -110,9 +110,9 @@ export function Business({v,busy,send}:Props){
  <label>Business name<input name="shop" required minLength={2} maxLength={80} defaultValue={v.shop}/></label>
  <label>GSTIN (optional)<input name="gstin" pattern="[a-zA-Z0-9]{15}" title="15 letters or digits" defaultValue={p.gstin}/></label>
  <label className="fullAddress">Business address and PIN<input name="address" maxLength={300} defaultValue={p.address}/></label>
- <label>Contact number<input name="phone" type="tel" maxLength={24} defaultValue={p.phone}/></label>
- <label>Alternate phone<input name="detail.alternate" type="tel" maxLength={120} defaultValue={extra?.alternate}/></label>
- </div></article>
+ <label>Shop mobile number 1<input name="phone" type="tel" maxLength={24} defaultValue={p.phone}/></label>
+ <label>Shop mobile number 2<input name="detail.alternate" type="tel" maxLength={120} defaultValue={extra?.alternate}/></label>
+ </div><p>Both mobile numbers print on every bill, receipt and credit note.</p></article>
  <article><h3>Licences</h3><div className="fields">
  {([['fertilizer','Fertilizer licence (retail)'],['wholesale','Fertilizer licence (wholesale)'],['pesticide','Pesticide licence'],['seed','Seed licence'],['cotton','Cotton seed licence']] as const).map(([key,label])=><label key={key}>{label}<input name={'detail.'+key} maxLength={120} defaultValue={extra?.[key]}/></label>)}
  </div></article>

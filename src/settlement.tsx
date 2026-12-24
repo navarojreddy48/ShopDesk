@@ -16,7 +16,7 @@ const documents={Return:'Credit note',Cancel:'Cancellation record',Collect:'Paym
 export const balanceText=(value:number)=>value<0?'Refund due '+rupees(-value):value?'Due '+rupees(value):'Settled'
 // Printed with the same heading, tax columns and signature as the bill it belongs to.
 function Slip({s,e,history}:{s:Invoice,e:Entry,history:Entry[]}){
- const {logo}=useContext(Office).invoice,a=e.input,d=s.draft,goods=e.parts.length>0,local=d.tax!=='Interstate'
+ const {invoice:{logo},contacts=[]}=useContext(Office),a=e.input,d=s.draft,goods=e.parts.length>0,local=d.tax!=='Interstate'
  const name=documents[a.kind],taxed=e.parts.some(p=>!isExempt(s,p.index)),earlier=history.slice(0,history.indexOf(e)),sum=(k:'base'|'cg'|'sg'|'ig')=>e.parts.reduce((n,p)=>n+p[k],0)
  // Dues at 31 March move to the next opening, so a bill has its own balance only within its year.
  const after=fiscalYear(a.date)===d.period?account(s,[...earlier,e]).net:undefined
@@ -27,7 +27,7 @@ function Slip({s,e,history}:{s:Invoice,e:Entry,history:Entry[]}){
  return <article className="saleCopy billSheet">
  <div className="row"><Output title={e.number} official={!!s.official}/></div>
  <div className="billBody"><div className="billTitle"><h3>{a.reverses?'Reversal of '+a.reverses:name}</h3><TrialLabel official={!!s.official}/><span>{a.kind==='Cancel'?'Invoice cancelled in full':''}</span></div>
- <header className="billBrand">{logo&&<img alt="" src={logo}/>}<div><h2>{s.shop}</h2><p>{s.address}</p>{s.gstin&&<p>GSTIN {s.gstin}{stateText(s.gstin.slice(0,2))&&' · State '+stateText(s.gstin.slice(0,2))}</p>}{s.licence&&<p>Licence no. {s.licence}</p>}</div>
+ <header className="billBrand">{logo&&<img alt="" src={logo}/>}<div><h2>{s.shop}</h2><p>{s.address}</p>{s.gstin&&<p>GSTIN {s.gstin}{stateText(s.gstin.slice(0,2))&&' · State '+stateText(s.gstin.slice(0,2))}</p>}{(s.licence||contacts.length>0)&&<p>{[s.licence&&'Licence no. '+s.licence,contacts.length&&'Contact: '+contacts.join(' | ')].filter(Boolean).join(' · ')}</p>}</div>
  <div><h3>{name} no. {e.number}</h3><p>Date {showDate(a.date)}</p></div></header>
  <b className="identity">{a.reverses?'Customer':a.kind==='Collect'?'Received from':a.kind==='Refund'?'Paid to':'Issued to'} · {s.customer}</b>
  <p>{[s.customerAddress,s.customerGST&&'GSTIN '+s.customerGST,d.place&&'Place of supply '+placeText(d.place)].filter(Boolean).join(' · ')}</p>

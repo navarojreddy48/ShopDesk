@@ -23,7 +23,7 @@ async function run(){
  const seed=cmds=>p.evaluate(async list=>{for(const [c,d] of list){const r=await window.desk[c](d);if(r.error)throw Error(c+': '+r.error)}},cmds)
  await fill('shop','Demo Agro Centre');await fill('name','owner');await fill('password',pass);await fill('confirm',pass);await click('Create workspace');await see('Select Financial Year');await click('Continue to System')
  const year=await p.evaluate(async()=>(await window.desk.status()).view.profile.active),id=()=>crypto.randomUUID()
- await seed([['business',{shop:'Demo Agro Centre',address:'12 Market Road, Demo Town 500001',gstin:'36AAPFU0939F1ZW',phone:'',account:'001122334455',details:{alternate:'',fertilizer:'FL/2026/114',wholesale:'',pesticide:'',seed:'',cotton:'',bank:'Demo Bank',branch:'Market Road',ifsc:'DEMO0000001'}}],
+ await seed([['business',{shop:'Demo Agro Centre',address:'12 Market Road, Demo Town 500001',gstin:'36AAPFU0939F1ZW',phone:'0000000001',account:'001122334455',details:{alternate:'0000000002',fertilizer:'FL/2026/114',wholesale:'',pesticide:'',seed:'',cotton:'',bank:'Demo Bank',branch:'Market Road',ifsc:'DEMO0000001'}}],
   ...[['A','Urea 45 kg','3102','5.00'],['B','DAP 50 kg','3105','5.00'],['C','Micronutrient mix','2833','18.00'],['D','Unlisted item','','5.00']].map(([sku,name,hsn,gst])=>['product',{sku,name,category:'Fertilizer',technical:'',manufacturer:'',hsn,unit:'bag',barcode:'',buy:'80',sell:'105',minimum:'0',extra:{gst}}]),
   ['lot',{product:1,number:'GOOD',made:'',expiry:day(300)}],['lot',{product:1,number:'OLD',made:'',expiry:day(-1)}],['lot',{product:2,number:'D1',made:'',expiry:''}],['lot',{product:3,number:'M1',made:'',expiry:''}],
   ...[1,2,3,4].map(lot=>['move',{lot,period:year,kind:'Opening',quantity:'50',reason:'Count',request:id()}]),
@@ -70,6 +70,7 @@ async function run(){
  assert.equal(await p.getByText('TEST COPY').count(),0)
  const bill=await p.locator('.billBody').innerText()
  for(const text of ['Tax Invoice','Original for recipient','FL/2026/114','Telangana (36)','Reverse charge: No','Rupees six hundred and thirty only'.replace(' and',''),'Authorised signature'])assert.ok(bill.includes(text),text)
+ assert.ok(bill.includes('Contact: 0000000001 | 0000000002'),'both contacts')
  assert.ok(!bill.includes('A/c'),'a paid bill does not ask for a transfer')
  await shot('invoice')
  for(const [paper,pages] of [['Half',1],['A4',1],['A5',1],['80',1]]){

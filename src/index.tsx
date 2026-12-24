@@ -1,3 +1,4 @@
+import {shopContacts} from '../shared/invoiceFormat'
 import {dateText,showDate,showTime} from '../shared/dates'
 import {displayBills} from '../shared/billing'
 import {Legacy} from './legacy'
@@ -141,7 +142,7 @@ function App(){
  {tab==='Activity'&&<Activity events={v.events||[]}/>}
  </main></div>
  }
- return <Office.Provider value={{official:!!v?.preferences?.official,invoice:v?.preferences?.invoice||plainInvoice,details:v?.profile?.legacyProfile}}>{page()}
+ return <Office.Provider value={{official:!!v?.preferences?.official,invoice:v?.preferences?.invoice||plainInvoice,contacts:shopContacts(v?.profile),details:v?.profile?.legacyProfile}}>{page()}
  {locked&&<LockScreen shop={locked.shop} name={locked.name} error={locked.error} busy={busy} unlock={password=>send('unlock',{password})} signOut={()=>send('logout')}/>}
  {closedDay&&!locked&&<ClosedDay day={closedDay.day} answer={closedDay.answer}/>}</Office.Provider>
 }

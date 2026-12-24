@@ -37,7 +37,7 @@ function usePageRules(paper:string,number:string,single:boolean){
    // A receipt is one long strip, so its page is made as tall as the bill. A fixed page would cut items apart.
    const tall=Math.max(...[...sheet.current!.querySelectorAll<HTMLElement>('.billBody')].map(x=>x.offsetHeight))
    css.replaceSync(paper==='80'?'@media print{@page receipt{size:80mm '+Math.max(100,Math.ceil(tall/96*25.4)+24)+'mm;margin:4mm}}':
-    paper==='Half'?'':'@media print{@page{@bottom-right{font:8pt Arial;content:'+JSON.stringify(number)+(single?'" · Page " counter(page) " of " counter(pages)':'')+'}}}')
+    paper==='Half'?'':'@media print{@page{@bottom-right{vertical-align:top;padding-top:1.5mm;font:8pt Arial;content:'+JSON.stringify(number)+(single?'" · Page " counter(page) " of " counter(pages)':'')+'}}}')
   }
   document.adoptedStyleSheets=[...document.adoptedStyleSheets,css]
   const watch=new ResizeObserver(fit)
@@ -47,9 +47,11 @@ function usePageRules(paper:string,number:string,single:boolean){
  })
  return sheet
 }
-type Bill={s:Invoice,status:string,net:number}
-function BillPage({bill:{s,status,net},name,te,small,account,footer,next}:{bill:Bill,name:string,te:boolean,small:boolean,account:string,footer:string,next?:boolean}){
- const office=useContext(Office),prefs=office.invoice,bank=office.details
+const today=()=>{const n=new Date();return [n.getFullYear(),String(n.getMonth()+1).padStart(2,'0'),String(n.getDate()).padStart(2,'0')].join('-')}
+type Bill={s:Invoice,status:string,net:number,events:string[]}
+function BillPage({bill:{s,status,net,events},name,te,small,account,footer,next}:{bill:Bill,name:string,te:boolean,small:boolean,account:string,footer:string,next?:boolean}){
+ const office=useContext(Office),prefs=office.invoice,bank=office.details,contacts=office.contacts||[]
+ const shared=s.result.lines.reduce((n,l)=>n+l.share,0)
  const d=s.draft,t=(en:string,tel:string)=>te?tel:en
  const recipient=name===copies.original[0]
  const qr=!recipient||status==='Cancelled'||status==='Returned'?'':paymentUri(prefs.id,s.shop,net,s.number)
@@ -57,15 +59,15 @@ function BillPage({bill:{s,status,net},name,te,small,account,footer,next}:{bill:
  const heads=[t('Product / HSN / Batch','వస్తువు / HSN / బ్యాచ్'),t('Qty','పరిమాణం'),t('Rate','ధర')+(taxed&&d.inclusive?t(' (incl. GST)',' (GST సహా)'):''),charged?t('Discount / charges','తగ్గింపు / ఖర్చులు'):t('Discount','తగ్గింపు'),...(taxed?[mixed?t('Value','విలువ'):t('Taxable','పన్ను విలువ'),local?'CGST / SGST':'IGST']:[]),t('Amount','మొత్తం')]
  const place=d.place&&t('Place of supply','సరఫరా స్థలం')+' '+placeText(d.place)
  return <div className={'billBody'+(next?' nextCopy':'')} data-bill={s.number}>
- <div className="billTitle"><h3>{invoiceTitle(s)}</h3><Office.Provider value={{...office,official:!!s.official}}><TrialLabel/></Office.Provider><span>{name}</span></div>
- <header className="billBrand">{prefs.logo&&<img alt="" src={prefs.logo}/>}<div><h2>{s.shop}</h2><p>{s.address}</p>{s.gstin&&<p>GSTIN {s.gstin}{stateText(s.gstin.slice(0,2))&&' · '+t('State','రాష్ట్రం')+' '+stateText(s.gstin.slice(0,2))}</p>}{s.licence&&<p>{t('Licence no.','లైసెన్స్ నం.')} {s.licence}</p>}</div>
- <div><h3>{t('Invoice','బిల్లు')} {s.number}</h3><p>{showDate(d.date)} · {te?teLabels[status]||status:status}</p></div></header>
- <div className="billBuyer"><p>{te?({F:'ఎరువులు',P:'పురుగుమందులు',S:'విత్తనాలు',O:'ఇతర'}[d.series[0]]||d.series)+' · '+(d.series.endsWith('W')?'టోకు':'చిల్లర'):series[d.series as keyof typeof series]} · {!taxed?(s.gstin?t('Exempt or nil-rated supply, no GST charged','పన్ను లేని సరఫరా, GST వసూలు చేయలేదు'):t('Non-GST','GST లేదు')):(local?'CGST + SGST':'IGST')+' '+(d.inclusive?t('inclusive','సహా'):t('exclusive','అదనం'))}</p>
+ <div className="billTitle"><h3>{invoiceTitle(s)}</h3><Office.Provider value={{...office,official:!!s.official}}><TrialLabel/></Office.Provider>{status==='Cancelled'&&<strong className="billVoid">{t('CANCELLED · DO NOT PAY','రద్దు చేయబడింది · చెల్లించవద్దు')}</strong>}<span>{name}</span></div>
+ <header className="billBrand">{prefs.logo&&<img alt="" src={prefs.logo}/>}<div><h2>{s.shop}</h2><p>{s.address}</p>{s.gstin&&<p>GSTIN {s.gstin}{stateText(s.gstin.slice(0,2))&&' · '+t('State','రాష్ట్రం')+' '+stateText(s.gstin.slice(0,2))}</p>}{(s.licence||contacts.length>0)&&<p>{[s.licence&&t('Licence no.','లైసెన్స్ నం.')+' '+s.licence,contacts.length&&t('Contact','ఫోన్')+': '+contacts.join(' | ')].filter(Boolean).join(' · ')}</p>}</div>
+ <div><h3>{t('Invoice','బిల్లు')} {s.number}</h3><p>{showDate(d.date)} · {te?teLabels[status]||status:status}</p><p>{te?({F:'ఎరువులు',P:'పురుగుమందులు',S:'విత్తనాలు',O:'ఇతర'}[d.series[0]]||d.series)+' · '+(d.series.endsWith('W')?'టోకు':'చిల్లర'):series[d.series as keyof typeof series]} · {!taxed?(s.gstin?t('Exempt or nil-rated supply, no GST charged','పన్ను లేని సరఫరా, GST వసూలు చేయలేదు'):t('Non-GST','GST లేదు')):(local?'CGST + SGST':'IGST')+' '+(d.inclusive?t('inclusive','సహా'):t('exclusive','అదనం'))}</p></div></header>
+ <div className="billBuyer">{events.length>0&&<p>{t('Status on','స్థితి')} {showDate(today())}: {te?teLabels[status]||status:status} · {events.length>3?t('latest ','')+events.slice(-3).join(', '):events.join(', ')}</p>}
  <b className="identity">{t('Bill to','కొనుగోలుదారు')} · {s.customer}</b><p>{[s.customerAddress,s.customerGST&&'GSTIN '+s.customerGST,place,taxed&&t('Reverse charge: No','రివర్స్ ఛార్జ్: లేదు')].filter(Boolean).join(' · ')}</p></div>
  <div className="saleScroll"><table className={taxed?'taxed':'untaxed'}><thead><tr>{heads.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>
  {d.lines.map((l,i)=>{const x=s.details[i],r=s.result.lines[i],less=r.cut+r.share,more=lineCharge(s,i),free=isExempt(s,i)
  const detail=printedDetails(x),rate=partRate(s,i)
- const cells=[l.quantity+' '+x.unit,l.rate,charged?<span>{less>0&&<>−{fmt(less)}<br/></>}{more>0&&'+'+fmt(more)}</span>:fmt(less),...(taxed?[fmt(r.base),free?t('Exempt','పన్ను లేదు'):local?<span>{rate} {fmt(r.cg)}<br/>{rate} {fmt(r.sg)}</span>:<span>{rate} {fmt(r.ig)}</span>]:[]),fmt(r.total)]
+ const cells=[l.quantity+' '+x.unit,l.rate,charged?<span>{r.cut>0&&<>{t('Item','వస్తువు')} −{fmt(r.cut)}<br/></>}{r.share>0&&<>{t('Bill','బిల్లు')} −{fmt(r.share)}<br/></>}{more>0&&'+'+fmt(more)}</span>:r.share>0?<span>{r.cut>0&&<>{t('Item','వస్తువు')} −{fmt(r.cut)}<br/></>}{t('Bill','బిల్లు')} −{fmt(r.share)}</span>:fmt(less),...(taxed?[fmt(r.base),free?t('Exempt','పన్ను లేదు'):local?<span>{rate} {fmt(r.cg)}<br/>{rate} {fmt(r.sg)}</span>:<span>{rate} {fmt(r.ig)}</span>]:[]),fmt(r.total)]
  return <tr key={i}><td><b>{x.name}</b><br/> {x.sku} {x.hsn&&' · HSN '+x.hsn}{detail&&detail.split(' · ').map(x=><span className={/^(Mfg|Exp) /.test(x)?'oneLine':undefined} key={x}>{' · '+(te?x.replace(/^Mfg /,'తయారీ ').replace(/^Exp /,'గడువు '):x)}</span>)}</td>
  {cells.map((value,j)=><td key={j} data-label={heads[j+1]}>{value}</td>)}</tr>})}
  </tbody></table></div>
@@ -73,14 +75,14 @@ function BillPage({bill:{s,status,net},name,te,small,account,footer,next}:{bill:
  <div className="billNotes"><p className="billWords">{amountInWords(s.result.total)}</p>
  {taxed&&!small&&<table className="hsnSummary"><thead><tr>{['HSN','GST',mixed?t('Value','విలువ'):t('Taxable','పన్ను విలువ'),...(local?['CGST','SGST']:['IGST']),t('Total tax','మొత్తం పన్ను')].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>
  {taxSummary(s).map(r=><tr key={r.hsn+r.rate}><td>{r.hsn}</td><td>{Number(r.rate)?r.rate+'%':t('Exempt','పన్ను లేదు')}</td><td>{fmt(r.base)}</td>{local?<><td>{fmt(r.cg)}</td><td>{fmt(r.sg)}</td></>:<td>{fmt(r.ig)}</td>}<td>{fmt(r.cg+r.sg+r.ig)}</td></tr>)}</tbody></table>}
- {charged&&<p className="billCharges">{t('Freight, hamali and other charges are shared across items by value'+(taxed?' and include GST at each item’s rate.':'.'),'రవాణా, హమాలి, ఇతర ఖర్చులు వస్తువుల విలువ ప్రకారం పంచబడ్డాయి.')}</p>}
+ {charged&&<p className="billCharges">{t((shared>0?'The bill discount of '+fmt(shared)+', freight':'Freight')+', hamali and other charges are shared across items by value'+(taxed?' and include GST at each item’s rate.':'.'),shared>0?'బిల్లు తగ్గింపు, రవాణా, హమాలి, ఖర్చులు విలువ ప్రకారం పంచబడ్డాయి.':'రవాణా, హమాలి, ఇతర ఖర్చులు వస్తువుల విలువ ప్రకారం పంచబడ్డాయి.')}</p>}
  {prefs.bank&&account&&net>0&&<p className="billBank">{t('Bank','బ్యాంకు')} · {[bank?.bank,bank?.branch,'A/c '+account,bank?.ifsc&&'IFSC '+bank.ifsc].filter(Boolean).join(' · ')}</p>}
  {footer&&<div className="customNote">{footer}</div>}</div>
  <div className="billSign">{qr&&<><QRCodeSVG value={qr} level="M" marginSize={4} size={128}/><p>{t('Pay balance by UPI','UPI ద్వారా బాకీ చెల్లించండి')}<br/><b>{fmt(net)}</b><br/>{prefs.id}</p></>}
  <p>{t('For','తరఫున')} {s.shop}<br/><br/>{t('Authorised signature','అధీకృత సంతకం')}</p></div></div>
  </div>
 }
-export function Copy({s,status,autoPrint,net,v}:Bill&{autoPrint?:boolean,v?:View}){
+export function Copy({s,status,autoPrint,net,v}:Omit<Bill,'events'>&{autoPrint?:boolean,v?:View}){
  const office=useContext(Office),prefs=office.invoice,retail=s.draft.series.endsWith('R')
  const [footer,change]=useState(''),[account,load]=useState('')
  const [chosen,setPaper]=useState<string>(prefs.paper==='Half'&&!retail?'A4':prefs.paper),[te,language]=useState(prefs.telugu),[mark,label]=useState<Copies>('original'),[other,share]=useState('')
@@ -107,11 +109,12 @@ export function Copy({s,status,autoPrint,net,v}:Bill&{autoPrint?:boolean,v?:View
   return ()=>watch?.disconnect()
  })
  const checks=issues(s),shared={te,small,account,footer}
- const bill:Bill={s,status,net},pages=names.map((name,i)=><BillPage key={name} bill={bill} name={name} next={!half&&i>0} {...shared}/>)
+ const entries=[...(v?.settlements||[]),...(v?.later||[])],eventsOf=(x:Invoice)=>entries.filter(e=>e.input.invoice===x.number).map(e=>e.number)
+ const bill:Bill={s,status,net,events:eventsOf(s)},pages=names.map((name,i)=><BillPage key={name} bill={bill} name={name} next={!half&&i>0} {...shared}/>)
  if(half){
   if(other==='lower')pages.unshift(<i key="empty"/>)
   else if(other==='shop'&&names.length===1&&mark!=='triplicate')pages.push(<BillPage key="shop" bill={bill} name={copies.triplicate[0]} {...shared}/>)
-  else if(mate&&fits(mate)){const x=settle(mate,v!.settlements||[]);pages.push(<BillPage key={mate.number} bill={{s:mate,status:x.status,net:x.net}} name={names[0]} {...shared}/>)}
+  else if(mate&&fits(mate)){const x=settle(mate,entries);pages.push(<BillPage key={mate.number} bill={{s:mate,status:x.status,net:x.net,events:eventsOf(mate)}} name={names[0]} {...shared}/>)}
  }
  const sheets=half?Array.from({length:Math.ceil(pages.length/2)},(_,i)=>pages.slice(i*2,i*2+2)):[]
  const mates=half?(v?.sales||[]).filter(x=>x.number!==s.number&&x.draft.series.endsWith('R')).slice(0,30):[]
@@ -123,6 +126,7 @@ export function Copy({s,status,autoPrint,net,v}:Bill&{autoPrint?:boolean,v?:View
  <Output paper={chosen} half={retail} onPaper={setPaper} autoPrint={autoPrint} invoice title={s.number} official={!!s.official}/></div>
  {chosen==='Half'&&!half&&<p className="outputTools" role="status">This bill is too long for half a page, so it prints on full A4.</p>}
  {mate&&!fits(mate)&&<p className="outputTools" role="status">{mate.number} is too long for half a page. Print it separately.</p>}
+ {(office.contacts||[]).length<2&&<p className="outputTools" role="status">Add both shop mobile numbers in Business so that they print on every bill.</p>}
  {checks.length>0&&<p className="outputTools" role="status">GST review · {checks.join(' · ')}</p>}
  {s.result.total>5000000&&<p className="outputTools" role="status">Goods worth more than ₹50,000. Check whether an e-way bill is needed before they are moved.</p>}
  <label className="outputTools">Optional printed footer<input name="receiptFooter" maxLength={140} value={footer} onChange={e=>change(e.target.value)}/></label>

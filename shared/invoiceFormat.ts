@@ -1,6 +1,13 @@
 import type {Invoice} from './sales'
 // A regular GST shop issues a tax invoice for taxed goods and a bill of supply for exempt goods.
 // One bill holding both, for a buyer without GSTIN, may use the combined title.
+// The shop's two numbers as they print on every document. Entries without a real number are left out.
+export function shopContacts(p?:{phone?:string,legacyProfile?:{alternate?:string}}){
+ const digits=(x:string)=>x.replace(/\D/g,'').slice(-10),out:string[]=[]
+ for(const raw of [p?.phone,p?.legacyProfile?.alternate]){const x=(raw||'').trim();if(digits(x).length>=6&&!out.some(y=>digits(y)===digits(x)))out.push(x)}
+ // Unbreakable spaces keep a number on one line.
+ return out.map(x=>x.replace(/ +/g,'\u00a0'))
+}
 export const isExempt=(s:Invoice,i:number)=>s.draft.tax==='None'||!Number(s.draft.lines[i].gst)
 // Freight, hamali and other charges added to one line, in paise.
 export function lineCharge(s:Invoice,i:number){

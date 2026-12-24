@@ -869,7 +869,7 @@ dialog.purchaseProductEditor{width:min(880px,96vw);max-height:92vh;padding:0}
 .thermal .billBody .invoiceTotals>div{padding:0}
 .billSheet[lang=te] .billBody,.billSheet[lang=te] .billBody *{font-family:"Nirmala UI",Gautami,sans-serif;line-height:1.55}
 @media print{
- @page halfInvoice{size:A5 portrait;margin:7mm}
+ @page halfInvoice{size:A5 portrait;margin:7mm 7mm 12mm}
  .saleCopy.halfSheet{page:halfInvoice}
  .billSheet .billBody{font-size:9pt;margin:0 auto;color:black}
  .billSheet .billBody :is(p,.identity,.customNote){font-size:inherit}
@@ -1016,6 +1016,8 @@ html:has(.sellWork,.buyWork){scroll-padding-bottom:calc(84px*var(--scale))}
 .lockScreen small{display:block;font-weight:400;letter-spacing:0;text-transform:none}
 @media screen{.portalDesk main .recovery>article:has(.sectionHead+.row,.row>strong){grid-column:1/-1}}
 .billTitle strong{font-size:.85em}
+.billTitle strong.billVoid{font-size:1.05em;border:1.5px solid;padding:.5mm 2mm}
+.billSheet:not(.thermal) .billBrand div:last-child{flex:none;max-width:52%}
 .billSheet .billBody .billCharges{font-size:.9em}
 .billTail{break-inside:avoid}
 .billSheet .billBody .billGrand{align-items:baseline}
@@ -1034,7 +1036,7 @@ html:has(.sellWork,.buyWork){scroll-padding-bottom:calc(84px*var(--scale))}
 .billSheet.halfPage .slot .billBrand{padding:1mm 0;margin:.8mm 0;border-top-width:2px}
 .billSheet.halfPage .slot .billBrand img{width:13mm;height:13mm}
 .billSheet.halfPage .slot .billBody table{margin-top:1mm}
-.billSheet.halfPage .slot .billBody :is(td,th){padding:.6mm .8mm;line-height:1.22}
+.billSheet.halfPage .slot .billBody :is(td,th){padding:.6mm 1.2mm;line-height:1.22}
 .billSheet.halfPage .slot .billBody .saleScroll{overflow:visible}
 .billSheet.halfPage .slot .billBody .saleScroll :is(td,th):first-child{width:36%}
 .billSheet.halfPage .slot .billBody .taxed :is(td,th):nth-last-child(2){width:15%}
