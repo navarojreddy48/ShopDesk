@@ -17,6 +17,7 @@ import {z} from 'zod'
 import {supplyIssue,calculate,seriesFor,type Invoice,type Draft} from '../shared/sales'
 import {Notice,writeStock} from './inventory'
 import {lateReturns} from './settlement'
+import {licenceFor,officialSaleIssue} from '../shared/official'
 import {isDeepStrictEqual} from 'node:util'
 const id=z.number().int().positive()
 const decimal=z.string().max(14)
@@ -24,7 +25,7 @@ const draft=z.strictObject({hamali:decimal.optional(),freight:decimal.optional()
 const text=z.string().max(600)
 const n=z.number().int()
 const result=z.strictObject({lines:z.array(z.strictObject({gross:n,cut:n,share:n,base:n,cg:n,sg:n,ig:n,total:n})),gross:n,discount:n,base:n,cg:n,sg:n,ig:n,before:n,rounding:n,total:n,cash:n,upi:n,card:n,due:n})
-export const salesSchema=z.array(z.strictObject({rule:z.literal(2).optional(),official:z.literal(true).optional(),licence:z.string().max(120).optional(),versions:z.array(z.string()).optional(),number:text,seq:id,draft,shop:text,address:text,gstin:text,customer:text,customerAddress:text,customerGST:text,details:z.array(z.strictObject({costRate:z.string().regex(/^\d{1,12}(\.\d{1,6})?$/).optional(),sku:text,name:text,batch:text,made:text.optional(),expiry:text,unit:text,hsn:text,movement:id})),result}))
+export const salesSchema=z.array(z.strictObject({rule:z.literal(2).optional(),official:z.literal(true).optional(),licence:z.string().max(120).optional(),versions:z.array(z.string()).optional(),number:text,seq:id,draft,shop:text,address:text,gstin:text,customer:text,customerAddress:text,customerGST:text,details:z.array(z.strictObject({costRate:z.string().regex(/^\d{1,12}(\.\d{1,6})?$/).optional(),sku:text,name:text,brand:text.optional(),batch:text,made:text.optional(),expiry:text,unit:text,hsn:text,movement:id})),result}))
 export function migrateSales(db:DatabaseSync){
  db.exec('BEGIN IMMEDIATE')
  try{db.exec(`
@@ -137,6 +138,11 @@ export function postSale(db:DatabaseSync,input:unknown,view:()=>View,now=new Dat
  if(official&&!validGST(String(p.gstin)))throw new Notice('Check the business GSTIN before official billing.')
  if(official&&buyer?.gstin&&!String(buyer.address).trim())throw new Notice('Add the full address of '+buyer.name+' in Customers. Official bills to a GSTIN holder need it.')
  if(official&&result.total>=5000000&&!(buyer&&(buyer.address||buyer.village)))throw new Notice('Official bills of ₹50,000 or more need the customer’s name and address.')
+ const licence=licenceFor(d.series,profile(db).legacyProfile)
+ if(official&&!previous){
+  const problem=officialSaleIssue({series:d.series,licence,buyer:buyer?{name:String(buyer.name),place:[buyer.address,buyer.village,buyer.mandal].join(' '),gstin:String(buyer.gstin)}:undefined,rates:d.lines.map(l=>l.gst)})
+  if(problem)throw new Notice(problem)
+ }
  const seq=previous?.seq??lastNumber(db,d.period+'/'+d.series)+1
  const number=serial(d,seq)
  const prices=new Map<number,number>()
@@ -164,7 +170,7 @@ export function postSale(db:DatabaseSync,input:unknown,view:()=>View,now=new Dat
   const original=previous?.draft.lines.findIndex(x=>x.lot===l.lot)??-1
   const exact=db.prepare("SELECT json_extract(snapshot,'$.exactBuy') AS rate FROM master_details WHERE kind='product' AND id=?").get(row.id)?.rate
   const costRate=original>=0?previous!.details[original].costRate:String(exact??Number(row.buy)/1000)
-  return {costRate,sku:String(row.sku),name:String(row.name),batch:printedBatch(String(row.number)),made:String(row.made),expiry:String(row.expiry),unit:String(row.unit),hsn:String(hsn),movement:Number(db.prepare('SELECT id FROM moves WHERE request=?').get(request)!.id)}
+  return {costRate,sku:String(row.sku),name:String(row.name),...(d.series[0]==='F'&&row.manufacturer?{brand:String(row.manufacturer)}:{}),batch:printedBatch(String(row.number)),made:String(row.made),expiry:String(row.expiry),unit:String(row.unit),hsn:String(hsn),movement:Number(db.prepare('SELECT id FROM moves WHERE request=?').get(request)!.id)}
  })
  // Compare sale dates first and the original series sequence for same-day edits.
  const newer=db.prepare(`SELECT 1 FROM lots b JOIN moves m ON m.lot=b.id
@@ -182,7 +188,6 @@ export function postSale(db:DatabaseSync,input:unknown,view:()=>View,now=new Dat
   }else db.prepare('UPDATE products SET sell=? WHERE id=? AND sell<>?').run(price,product,price)
  }
  const versions=previous?[...(previous.versions||[]),JSON.stringify({...previous,versions:undefined})]:undefined
- const permits=profile(db).legacyProfile,licence=permits?({FR:permits.fertilizer,FW:permits.wholesale,PR:permits.pesticide,PW:permits.pesticide,SR:permits.seed,SW:permits.seed} as Record<string,string>)[d.series]||'':''
  insert(db,{versions,rule:2,...((previous?previous.official:official)?{official:true}:{}),...(licence?{licence}:{}),number,seq,draft:d,shop:String(w.shop),address:String(p.address),gstin:String(p.gstin),customer:String(buyer?.name??'Walk-in'),customerAddress:buyer?[buyer.address,buyer.village,buyer.mandal].filter(Boolean).join(', '):'',customerGST:String(buyer?.gstin||''),details,result})
  return (previous?'Updated sale ':'Posted sale ')+number+(collection?' · Collected '+(collection.amount/100).toFixed(2)+' via '+collection.method:'')
 }

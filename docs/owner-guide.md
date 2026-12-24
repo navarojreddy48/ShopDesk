@@ -30,7 +30,7 @@
 4. In Opening balances, enter customer and supplier dues and compare both totals with your old books. Enter opening cash and bank in Cash book → New voucher.
 5. Count stock in Inventory → Physical count.
 6. Cancel any bills that were only trials.
-7. Stop the old system, then open Start official billing, tick each item, and enter your accountant's name and approval date. This cannot be switched back.
+7. Stop the old system, then open Start official billing, tick each item, and enter your accountant's name or initials and the approval date. This cannot be switched back.
 
 ### Correcting a mistake
 
@@ -153,6 +153,14 @@ A bill prints only what applies to it. The discount column, freight, hamali, oth
 
 Official bills cannot be edited after they are saved. Open the bill from View Sales, cancel it or add a return, then make a new bill. Test copies can still be edited until they have a payment, return or cancellation.
 
+### Official fertilizer bills
+
+These follow Form M of the Fertiliser (Control) Order, 1985. Each new official fertilizer bill needs a customer name with a village or address, and your licence number from Business. The bill prints the brand from the product's Manufacturer field and a line for the purchaser's signature. Ask your Agricultural Officer whether your licence needs anything more.
+
+### Items with and without GST for a GSTIN holder
+
+An official bill for a customer with a GSTIN cannot mix items with GST and items without GST. Make two bills. A customer without a GSTIN can have both on one bill.
+
 ### GST review
 
 Open GST reports → GST verification and choose the year or month. Check the flagged references against the original records. The report checks standard GSTIN patterns and checksums, purchase review GSTINs, sales HSN length, supply treatment, duplicate sale references within the selected period and recalculated sale amounts. A flag can require manual review, including for unregistered suppliers. No HSN classification, rate certification, registration lookup or filing is performed. Use [GST Search Taxpayer](https://tutorial.gst.gov.in/userguide/taxpayersdashboard/Search_Taxpayer.htm) for registration checks.
@@ -161,4 +169,4 @@ These features apply to ShopDesk sales invoices. Imported archive copies and sup
 
 ### Checks
 
-Version 0.20.4 passed 171 automated tests, the screen workflow and the desktop runs. An earlier Electron run used an isolated workspace and verified logo upload, GST flags, preview, Excel and PDF export. Each single-item PDF had one page. No physical printer or live payment was tested.
+Version 0.20.5 passed 172 automated tests, the screen workflow and the desktop runs. An earlier Electron run used an isolated workspace and verified logo upload, GST flags, preview, Excel and PDF export. Each single-item PDF had one page. No physical printer or live payment was tested.

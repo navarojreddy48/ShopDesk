@@ -72,7 +72,7 @@ function BillPage({bill:{s,status,net,events},name,te,small,account,footer,next,
  {d.lines.map((l,i)=>{const x=s.details[i],r=s.result.lines[i],less=r.cut+r.share,more=lineCharge(s,i),free=isExempt(s,i)
  const detail=printedDetails(x),rate=partRate(s,i)
  const cells=[l.quantity+' '+x.unit,l.rate,...(!extra?[]:[!less&&!more?'':charged||r.share>0?<span className="billParts">{r.cut>0&&<span>{t('Item','వస్తువు')} −{fmt(r.cut)}</span>} {r.share>0&&<span>{t('Bill','బిల్లు')} −{fmt(r.share)}</span>} {more>0&&<span>+{fmt(more)}</span>}</span>:'−'+fmt(less)]),...(taxed?[fmt(r.base),free?t('Exempt','పన్ను లేదు'):local?<span>{rate} {fmt(r.cg)}<br/>{rate} {fmt(r.sg)}</span>:<span>{rate} {fmt(r.ig)}</span>]:[]),fmt(r.total)]
- return <tr key={i}><td><b>{x.name}</b><br/> {x.sku} {x.hsn&&' · HSN '+x.hsn}{detail&&detail.split(' · ').map(x=><span className={/^(Mfg|Exp) /.test(x)?'oneLine':undefined} key={x}>{' · '+(te?x.replace(/^Mfg /,'తయారీ ').replace(/^Exp /,'గడువు '):x)}</span>)}</td>
+ return <tr key={i}><td><b>{x.name}</b><br/> {x.sku}{x.brand&&!x.name.toLowerCase().includes(x.brand.toLowerCase())&&' · '+x.brand} {x.hsn&&' · HSN '+x.hsn}{detail&&detail.split(' · ').map(x=><span className={/^(Mfg|Exp) /.test(x)?'oneLine':undefined} key={x}>{' · '+(te?x.replace(/^Mfg /,'తయారీ ').replace(/^Exp /,'గడువు '):x)}</span>)}</td>
  {cells.map((value,j)=><td key={j} data-label={heads[j+1]}>{value}</td>)}</tr>})}
  </tbody></table></div>
  <div className="billTail"><BillTotals s={s} net={net} te={te}/>
@@ -82,7 +82,7 @@ function BillPage({bill:{s,status,net,events},name,te,small,account,footer,next,
  {charged&&<p className="billCharges">{te?listed+' విలువ ప్రకారం పంచబడ్డాయి.':'The '+listed+(named.length>1?' are':' is')+' shared across items by value'+(taxed?' and GST is included at each item’s rate.':'.')}</p>}
  {prefs.bank&&account&&net>0&&<p className="billBank">{t('Bank','బ్యాంకు')} · {[bank?.bank,bank?.branch,'A/c '+account,bank?.ifsc&&'IFSC '+bank.ifsc].filter(Boolean).join(' · ')}</p>}
  {footer&&<div className="customNote">{footer}</div>}</div>
- <div className="billSign"> <p>{t('For','తరఫున')} {s.shop}<br/><br/>{t('Authorised signature','అధీకృత సంతకం')}</p></div></div>
+ <div className="billSign">{d.series[0]==='F'&&<p>{t('Purchaser’s signature','కొనుగోలుదారు సంతకం')}</p>} <p>{t('For','తరఫున')} {s.shop}<br/><br/>{t('Authorised signature','అధీకృత సంతకం')}</p></div></div>
  </div>
 }
 export function Copy({s,status,autoPrint,net,v}:Omit<Bill,'events'>&{autoPrint?:boolean,v?:View}){

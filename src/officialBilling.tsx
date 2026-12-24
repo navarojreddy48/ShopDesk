@@ -17,7 +17,7 @@ export function OfficialBilling({v,busy,send,go}:Props){
  <article><h3>Your confirmation</h3><form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget)
   send('official',{password:f.get('officialOwner'),accountant:f.get('accountant'),approved:f.get('approved'),checks:ownerChecks.map(([k])=>k).filter(k=>f.has('check.'+k))})}}>
  <fieldset disabled={busy||!!problems.length}>{ownerChecks.map(([k,text])=><label className="checkline" key={k}><input type="checkbox" name={'check.'+k} required/>{text}</label>)}
- <div className="fields"><label>Accountant’s name<input name="accountant" required minLength={2} maxLength={120} autoComplete="off"/></label><label>Date they approved<input name="approved" type="date" required/></label>
+ <div className="fields"><label>Accountant’s name or initials<input name="accountant" required minLength={2} maxLength={120} autoComplete="off"/></label><label>Date they approved<input name="approved" type="date" required/></label>
  <label>Sign-in password<input name="officialOwner" type="password" required maxLength={128} autoComplete="current-password"/></label></div>
  <div className="actions"><button>Start official billing</button></div></fieldset></form></article></>
 }

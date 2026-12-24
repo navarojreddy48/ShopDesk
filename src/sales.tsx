@@ -11,6 +11,7 @@ import {EntryKeys} from './entryKeys'
 import {remainingLayers,allocate,printedBatch,noBatch} from '../shared/stockFlow'
 import {LocalCopy} from './localCopy'
 import {billNumber} from '../shared/billing'
+import {licenceFor,officialSaleIssue} from '../shared/official'
 import {phoneKey} from '../shared/customer'
 import {HistoryDesk} from './history'
 import {PriorReturns} from './priorReturns'
@@ -180,6 +181,8 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
  const ambiguous=creating&&!normalized&&matches.length>0&&separate!==query
  const issue=ambiguous?'Select a matching customer or choose Create separate customer.':needsCustomer&&!creating?(!normalized?(phone.trim()?'Enter a 10-digit mobile number or leave it blank.':'Enter the customer name or clear the customer fields.'):eligible.length?'Choose the customer who shares this phone.':'This number belongs to a supplier. Update its account type in Suppliers first.'):
   creating&&!personName.trim()?'Enter the new customer’s name.':''
+ const formal=official&&!editing&&d.lines.length?officialSaleIssue({series:d.series,licence:licenceFor(d.series,v.profile?.legacyProfile),rates:d.lines.map(l=>l.gst),
+  buyer:selected?{name:selected.name,place:[selected.address,village,selected.mandal].join(' '),gstin:selected.gstin}:creating?{name:personName,place:village,gstin:''}:undefined}):''
  const sequence=1+Math.max(v.preferences?.numbers?.last[d.series]||0,v.sales!.reduce((n,s)=>s.draft.series===d.series?Math.max(n,s.seq):n,0))
  let r:Invoice['result']|undefined,problem=''
  const amounts={cash:d.cash,upi:d.upi,card:d.card,credit}
@@ -283,6 +286,7 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
   if(q.trim()&&!pending)return warn("Select a matching item or clear the item search.")
   if(pending)return warn('Add the selected item or clear the item selection first.')
   if(!r||!d.lines.length)return warn(problem||'Add a stocked batch first.')
+  if(formal)return warn(formal)
   if(!selectedMethods.length||r.due!==cents(amounts.credit))return warn('Payment amounts must equal the bill total. Tick Credit for a balance due later.')
   if(r.due<0||r.due&&!d.party&&!creating)return warn(r.due<0?'Payments exceed the bill.':'Select a customer for credit or pay in full.')
   if(!review){setPrint(printNow.current);reveal(undefined);confirm(true);warn('');return}
@@ -357,7 +361,7 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
  }}>{shown?'Hide':'Show'} Aadhaar</button>}</div>}</div>
  {selected?<p className="customerStatus linkedCustomer"><span>Linked to {selected.name} · {selected.code}</span>{previousBalance!==undefined&&<PreviousBalance amount={previousBalance}/>}</p>:ambiguous?<p>Similar records found. Choose a match in Customer name or <button type="button" className="secondary" onClick={()=>setSeparate(query)}>Create separate customer</button></p>:creating?<p className="customerStatus">New customer · Saved automatically when you confirm the sale.</p>:
  eligible.length>1?<label>Shared phone · Choose customer<select name="sharedPhone" value="" onChange={e=>choose(+e.target.value)}><option value="">Choose an account</option>{eligible.map(p=><option value={p.id} key={p.id}>{p.name} · {p.village} · {p.code}</option>)}</select></label>:
- normalized?<p className="warn">{issue}</p>:<p>Search by phone, name, village or code. Leave blank for a walk-in sale.</p>}
+ normalized?<p className="warn">{issue}</p>:<p>Search by phone, name, village or code. {official&&d.series[0]==='F'?'Official fertilizer bills need a name and village.':'Leave blank for a walk-in sale.'}</p>}
  {(outstanding||collection)&&<div className="collectPrevious">
   <label className="checkline"><input type="checkbox" name="collectPrevious" checked={!!collection} disabled={!collection&&!plan.limit}
    onChange={e=>{warn('');collect(e.target.checked?{amount:(plan.limit/100).toFixed(2),method:'Cash'}:undefined)}}/>Collect previous balance</label>
@@ -460,7 +464,7 @@ function Register({initial,v,busy,send,posted,editing,fresh}:Props&{fresh?:()=>v
  <article className="saleSummary"><div><div>Subtotal<strong>{fmt(r?.base||0)}</strong></div>{d.tax==='Local'?<><div>CGST<strong>{fmt(r?.cg||0)}</strong></div><div>SGST<strong>{fmt(r?.sg||0)}</strong></div></>:<div>IGST<strong>{fmt(r?.ig||0)}</strong></div>}
  {!!r?.rounding&&<div>Round-off<strong>{fmt(r.rounding)}</strong></div>}
  <div>Grand Total<strong>{fmt(r?.total||0)}</strong></div></div></article>}
- {(error||problem)&&<p role="alert">{error||problem}</p>}
+ {(error||problem||formal)&&<p role="alert">{error||problem||formal}</p>}
  <div className="actions saleSave">{review&&<button type="button" className="secondary" onClick={()=>{confirm(false);setPrint(false);printNow.current=false}}>Edit sale</button>}<button data-submit disabled={busy||!r}><Save size={16}/>{editing?(review?'Confirm changes':'Review changes'):(review?(toPrint?'Confirm & print':'Confirm sale'):'Save Invoice')}</button></div>
  {!official&&<small className="testHint">Test workspace</small>}
  </form>

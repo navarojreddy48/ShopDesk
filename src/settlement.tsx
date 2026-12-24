@@ -83,6 +83,7 @@ export function FollowUp({s,v,busy,send,children,late}:Props){
    else show(false)
   }catch(err){warn((err as Error).message)}
  }}>
+ {late&&a.kind==='Return'&&a.date>late+'-11-30'&&s.draft.lines.some(l=>Number(l.gst)>0)&&<p className="warn">GST on this sale can usually be reduced only until {showDate(late+'-11-30')}. Ask your accountant before posting this return.</p>}
  <fieldset disabled={review||busy}>
  <h3>{a.reverses?'Reverse '+a.reverses:a.kind==='Return'?'Add Return Items':labels[a.kind]}</h3>
  <div className="fields"><label>Entry date<input name="entryDate" type="date" min={min} max={max} required value={a.date} onChange={ev=>update({date:ev.target.value})}/></label>

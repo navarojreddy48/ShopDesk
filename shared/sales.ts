@@ -48,7 +48,7 @@ export function calculate(d:Draft,rule:TaxRule=2){
  const cash=safe(parse(d.cash,2)),upi=safe(parse(d.upi,2)),card=safe(parse(d.card,2))
  return {lines,gross:sum('gross'),discount:sum('cut')+Number(discount),base:sum('base'),cg:sum('cg'),sg:sum('sg'),ig:sum('ig'),before,rounding:total-before,total,cash,upi,card,due:total-cash-upi-card}
 }
-export type Invoice={rule?:2,official?:true,licence?:string,versions?:string[],internalNumber?:string,number:string,seq:number,draft:Draft,shop:string,address:string,gstin:string,customer:string,customerAddress:string,customerGST:string,details:{costRate?:string,sku:string,name:string,batch:string,made?:string,expiry:string,unit:string,hsn:string,movement:number}[],result:ReturnType<typeof calculate>}
+export type Invoice={rule?:2,official?:true,licence?:string,versions?:string[],internalNumber?:string,number:string,seq:number,draft:Draft,shop:string,address:string,gstin:string,customer:string,customerAddress:string,customerGST:string,details:{costRate?:string,sku:string,name:string,brand?:string,batch:string,made?:string,expiry:string,unit:string,hsn:string,movement:number}[],result:ReturnType<typeof calculate>}
 export const rupees=(n:number)=>(n/100).toLocaleString('en-IN',{style:'currency',currency:'INR'})
 export function seriesFor(category:string){return ({Fertilizer:'F',Seed:'S',Pesticide:'P',Other:'O'} as Record<string,string>)[category]}
 

@@ -894,6 +894,7 @@ dialog.purchaseProductEditor{width:min(880px,96vw);max-height:92vh;padding:0}
  .thermal .billBody :is(h2,h3,p){margin:0 auto}
  .thermal .billBody .billSign{display:grid;grid-template-columns:auto 1fr;gap:1mm;margin:1mm 0;align-items:center}
  .thermal .billSign p:last-child{grid-column:1/-1;margin:5mm 0 0}
+ .thermal .billSign p:first-child:not(:last-child){grid-column:1/-1;margin:9mm 0 0;text-align:center}
  .thermal .billBody .invoiceTotals{margin:1mm 0}
 }
 
@@ -1054,6 +1055,7 @@ html:has(.sellWork,.buyWork){scroll-padding-bottom:calc(84px*var(--scale))}
 .billSheet:not(.thermal,.halfSheet) .billTail .billSign{display:contents}
 .billSheet:not(.thermal,.halfSheet) .billTail .billSign p{grid-column:2;grid-row:2;align-self:end;margin-top:2mm}
 .billSheet:not(.thermal,.halfSheet) .billTail .billSign p:last-child{justify-self:end;margin-top:2mm}
+.billSheet:not(.thermal,.halfSheet) .billTail .billSign p:first-child:not(:last-child){grid-column:1/3;justify-self:start}
 .billSheet:not(.thermal,.halfSheet) .billBody .saleScroll :is(td,th):first-child{width:34%}
 .billSheet:not(.thermal,.halfSheet) .billBody .taxed :is(td,th):nth-last-child(2){width:15%}
 .billParts>span{display:block;white-space:nowrap}
@@ -1082,7 +1084,7 @@ html:has(.sellWork,.buyWork){scroll-padding-bottom:calc(84px*var(--scale))}
 .billSheet.halfPage .slot .billBody:is(.tight2,.tight3) .billTail{grid-template-columns:25mm 1fr 96mm}
 .billSheet.halfPage .slot .billBody:is(.tight2,.tight3) .billNotes{grid-row:1/3}
 .billSheet.halfPage .slot .billBody:is(.tight2,.tight3) .billTail .invoiceTotals{grid-row:1;grid-template-columns:auto auto;gap:0 4mm}
-.billSheet.halfPage .slot .billBody:is(.tight2,.tight3) .billTail .billSign p{grid-column:3}
+.billSheet.halfPage .slot .billBody:is(.tight2,.tight3) .billTail .billSign p,.billSheet.halfPage .slot .billBody:is(.tight2,.tight3) .billTail .billSign p:first-child:not(:last-child){grid-column:3}
 .billSheet.halfPage .slot .billBody:is(.tight2,.tight3) .billTail .billGrand{grid-column:1/-1}
 /* Three amounts in one cell need the width more than the item name does. */
 .billSheet.halfPage .slot .billBody:is(.tight2,.tight3) .saleScroll table:has(.billParts>span:nth-child(3)) :is(td,th):first-child{width:36%}

@@ -24,7 +24,7 @@ async function run(){
  await fill('shop','Demo Agro Centre');await fill('name','owner');await fill('password',pass);await fill('confirm',pass);await click('Create workspace');await see('Select Financial Year');await click('Continue to System')
  const year=await p.evaluate(async()=>(await window.desk.status()).view.profile.active),id=()=>crypto.randomUUID()
  await seed([['business',{shop:'Demo Agro Centre',address:'12 Market Road, Demo Town 500001',gstin:'36AAPFU0939F1ZW',phone:'0000000001',account:'001122334455',details:{alternate:'0000000002',fertilizer:'FL/2026/114',wholesale:'',pesticide:'',seed:'',cotton:'',bank:'Demo Bank',branch:'Market Road',ifsc:'DEMO0000001'}}],
-  ...[['A','Urea 45 kg','3102','5.00'],['B','DAP 50 kg','3105','5.00'],['C','Micronutrient mix','2833','18.00'],['D','Unlisted item','','5.00'],['E','Water soluble fertilizer 19-19-19, 25 kg','3105','5.00'],['F','Zinc sulphate 10 kg','2833','18.00'],['G','Potash 50 kg','3104','5.00']].map(([sku,name,hsn,gst])=>['product',{sku,name,category:'Fertilizer',technical:'',manufacturer:'',hsn,unit:'bag',barcode:'',buy:'80',sell:'105',minimum:'0',extra:{gst}}]),
+  ...[['A','Urea 45 kg','3102','5.00'],['B','DAP 50 kg','3105','5.00'],['C','Micronutrient mix','2833','18.00'],['D','Unlisted item','','5.00'],['E','Water soluble fertilizer 19-19-19, 25 kg','3105','5.00'],['F','Zinc sulphate 10 kg','2833','18.00'],['G','Potash 50 kg','3104','5.00']].map(([sku,name,hsn,gst])=>['product',{sku,name,category:'Fertilizer',technical:'',manufacturer:'Demo Brand',hsn,unit:'bag',barcode:'',buy:'80',sell:'105',minimum:'0',extra:{gst}}]),
   ['lot',{product:1,number:'GOOD',made:'',expiry:day(300)}],['lot',{product:1,number:'OLD',made:'',expiry:day(-1)}],['lot',{product:2,number:'D1',made:'',expiry:''}],['lot',{product:3,number:'M1',made:'',expiry:''}],...[5,6,7].map(product=>['lot',{product,number:'LOT-2026-'+product,made:'',expiry:day(300)}]),
   ...[1,2,3,4,5,6,7].map(lot=>['move',{lot,period:year,kind:'Opening',quantity:'50',reason:'Count',request:id()}]),
   ...[['CUST','Ramesh Demo','Customer'],['SUP','Supplier Demo','Supplier']].map(([code,name,kind])=>['party',{code,name,kind,phone:'',village:'Demo Town',mandal:'',address:'',gstin:'',credit:'',extra:{}}])])
@@ -66,10 +66,12 @@ async function run(){
  await fill('accountant','Sample Accountant');await fill('approved',day());await fill('officialOwner',pass);await click('Start official billing');await see('Official billing is on');await home()
  await click('Fertilizer Sale Retail')
  for(const name of ['Urea','DAP','Micronutrient']){await fill('saleItem',name);await p.locator('#stockResults [role=option]').first().click();await fill('addquantity','2');await click('+ Add Item')}
+ await see('Official fertilizer bills need the customer’s name and village or address.');await click('Save Invoice');assert.equal(await p.getByRole('button',{name:'Confirm sale'}).count(),0)
+ await fill('customerName','Ramesh');await p.getByRole('option',{name:/Ramesh Demo/}).click()
  await click('Save Invoice');await click('Confirm sale');await p.locator('.billTitle').waitFor()
  assert.equal(await p.getByText('TEST COPY').count(),0)
  const bill=await p.locator('.billBody').innerText()
- for(const text of ['Tax Invoice','Original for recipient','FL/2026/114','Telangana (36)','Reverse charge: No','Rupees six hundred and thirty only'.replace(' and',''),'Authorised signature'])assert.ok(bill.includes(text),text)
+ for(const text of ['Tax Invoice','Original for recipient','FL/2026/114','Telangana (36)','Reverse charge: No','Rupees six hundred and thirty only'.replace(' and',''),'Authorised signature','Purchaser’s signature','A · Demo Brand · HSN 3102','Ramesh Demo'])assert.ok(bill.includes(text),text)
  assert.ok(bill.includes('Contact: 0000000001 | 0000000002'),'both contacts')
  // Nothing is printed for amounts this bill does not have.
  for(const text of ['₹0.00','Discount','Charges','Freight','Hamali','Due at sale','Gross','Round-off'])assert.ok(!bill.includes(text),text)
@@ -112,7 +114,7 @@ async function run(){
  const file=path.join(tmp,'workspace.sqlite'),count=()=>{const d=new DatabaseSync(file,{readOnly:true});try{return d.prepare('SELECT count(*) AS n FROM sales').get().n}finally{d.close()}}
  {const d=new DatabaseSync(file);d.exec("UPDATE app_settings SET data='\"0.18.9\"' WHERE name='version'");d.close()}
  p=await launch();await see('Welcome back');await fill('name','owner');await fill('password',pass);await click('Sign in');await click('Continue to System')
- await click('Fertilizer Sale Retail');await fill('saleItem','DAP');await p.locator('#stockResults [role=option]').first().click();await click('+ Add Item');await click('Save Invoice');await click('Confirm sale');await p.locator('.billTitle').waitFor();await home();assert.equal(count(),4)
+ await click('Fertilizer Sale Retail');await fill('saleItem','DAP');await p.locator('#stockResults [role=option]').first().click();await click('+ Add Item');await fill('customerName','Ramesh');await p.getByRole('option',{name:/Ramesh Demo/}).click();await click('Save Invoice');await click('Confirm sale');await p.locator('.billTitle').waitFor();await home();assert.equal(count(),4)
  await app.evaluate(({dialog})=>{dialog.showMessageBoxSync=()=>0})
  await click('Backups');await p.getByText('Go back to an earlier version').click();await fill('rollbackOwner','wrong');await fill('goBack','GO BACK');await click('Put this copy back');await see('Check your username and password.');assert.equal(count(),4)
  await shot('rollback');const closed=app.waitForEvent('close');await fill('rollbackOwner',pass);await click('Put this copy back').catch(()=>{});await closed

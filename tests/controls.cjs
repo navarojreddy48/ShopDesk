@@ -163,7 +163,8 @@ async function ready(s){
  await offsiteCopier(s.db,()=>{}).copy(true,s.db.now().getTime())
 }
 test('official billing starts only when every condition is met, and then enforces GST details',async t=>{
- const s=setup(t),{ok,no}=s,form=(o={})=>({password,accountant:'Sample Accountant',approved:'2026-12-01',checks:ownerChecks.map(([k])=>k),...o})
+ const s=setup(t),{ok,no}=s;ok('business',{address:'1 Test Street',gstin:'36AAPFU0939F1ZW',phone:'',details:{alternate:'',fertilizer:'FL/1',wholesale:'',pesticide:'',seed:'',cotton:'',bank:'',branch:'',ifsc:''}})
+ const form=(o={})=>({password,accountant:'Sample Accountant',approved:'2026-12-01',checks:ownerChecks.map(([k])=>k),...o})
  ok('sale',sale())
  assert.equal(officialProblems(ok('status'),s.db.now()).length,2);no('official',form(),/backup password/)
  await ready(s)
@@ -176,6 +177,29 @@ test('official billing starts only when every condition is met, and then enforce
  const trial=v.sales.at(-1),issued=v.sales[0],change=(x,rate)=>({...x.draft,revision:0,lines:[{...x.draft.lines[0],rate}]})
  no('sale',change(issued,'106'),/issued and cannot be changed/)
  const kept=v.sales;v=s.restore(ok('backup').backups[0]);assert.deepEqual(v.sales,kept);assert.ok(v.preferences.official)
+})
+test('official fertilizer bills carry the Form M details and mixed goods for a GSTIN holder are split',async t=>{
+ const s=setup(t),{ok,no}=s
+ const blank={alternate:'',fertilizer:'',wholesale:'',pesticide:'',seed:'',cotton:'',bank:'',branch:'',ifsc:''}
+ const product=(sku,gst,o={})=>ok('product',{sku,name:'Item '+sku,category:'Fertilizer',technical:'',manufacturer:'Demo Brand',hsn:'3105',unit:'bag',barcode:'',buy:'80',sell:'105',minimum:'0',extra:{gst},...o})
+ product('M','5.00');product('Z','0')
+ for(const [lot,item] of [[4,3],[5,4]]){ok('lot',{product:item,number:'L'+lot,made:'',expiry:''});ok('move',{lot,period:2026,kind:'Opening',quantity:'50',reason:'Count',request:randomUUID()})}
+ ok('party',{...person('GST1','Customer'),gstin:'36AAPFU0939F1ZW',address:'2 Test Street'});ok('party',{...person('NOWHERE','Customer'),village:''})
+ const party=code=>ok('status').book.people.find(p=>p.code===code).id
+ const line=(lot,gst='5.00')=>({lot,quantity:'1',rate:'105',discount:'0',gst}),mixed=[line(4),line(5,'0')]
+ // Test copies stay as easy as before.
+ ok('sale',sale({party:null,cash:'105'}));ok('sale',sale({party:party('GST1'),lines:mixed}))
+ await ready(s);ok('official',{password,accountant:'AB',approved:'2026-12-01',checks:ownerChecks.map(([k])=>k)})
+ const before=ok('status').sales.length
+ no('sale',sale({party:null,cash:'105'}),/name and village/);no('sale',sale({party:party('NOWHERE')}),/name and village/)
+ no('sale',sale(),/fertilizer licence number/);ok('business',{address:'1 Test Street',gstin:'36AAPFU0939F1ZW',phone:'',details:{...blank,fertilizer:'FL/1'}})
+ no('sale',sale({series:'FW'}),/wholesale licence number/)
+ no('sale',sale({party:party('GST1'),lines:mixed}),/Make two bills/)
+ assert.equal(ok('status').sales.length,before,'refused bills use no number')
+ ok('sale',sale({party:party('GST1'),lines:[mixed[0]]}));ok('sale',sale({party:party('GST1'),lines:[mixed[1]]}))
+ let v=ok('sale',sale({lines:mixed}));assert.equal(v.sales[0].details[0].brand,'Demo Brand');assert.equal(v.sales[0].licence,'FL/1')
+ v=ok('sale',sale({party:null,cash:'105',newCustomer:{name:'New Farmer',phone:'',village:'Demo'}}));assert.equal(v.sales[0].customer,'New Farmer')
+ const kept=v.sales;assert.deepEqual(s.restore(ok('backup').backups[0]).sales,kept)
 })
 test('bank and identity numbers use a Windows key, and full identity numbers can be erased',t=>{
  const s=setup(t),{ok,no}=s,id='234567890123',bank='001122334455'
