@@ -1,7 +1,6 @@
 import {useContext,useEffect,useLayoutEffect,useRef,useState} from 'react'
-import {QRCodeSVG} from 'qrcode.react'
 import {showDate} from '../shared/dates'
-import {paymentUri,issues} from '../shared/invoiceChecks'
+import {issues} from '../shared/invoiceChecks'
 import {account as settle} from '../shared/settlement'
 import type {View} from '../shared/types'
 import {invoiceTitle,isExempt,lineCharge,partRate,taxSummary} from '../shared/invoiceFormat'
@@ -16,13 +15,14 @@ const teLabels:Record<string,string>={Gross:'మొత్తం',Hamali:'హమ�
 export function Totals({r,d,te=false}:{te?:boolean,r:Invoice['result'],d:Draft}){
  return <div className="invoiceTotals">{Object.entries({'Gross':r.gross,...(Number(d.hamali)?{'Hamali':Math.round(Number(d.hamali)*100)}:{}),...(Number(d.freight)?{'Freight':Math.round(Number(d.freight)*100)}:{}),...(Number(d.otherCharges)?{'Other charges':Math.round(Number(d.otherCharges)*100)}:{}),'Discount':-r.discount,'Net before tax':r.base,'CGST':r.cg,'SGST':r.sg,'IGST':r.ig,'Round-off':r.rounding,'Total':r.total,'Cash':r.cash,'UPI':r.upi,'Card':r.card,'Due at sale':r.due}).map(([k,v])=><div key={k} className={k==="Total"?"billGrand":v===0?"billZero":undefined}><span>{te?teLabels[k]||k:k}</span><b>{fmt(v||0)}</b></div>)}</div>
 }
-// Printed bills leave out rows that do not apply, and keep taxed and exempt values apart.
+// Printed bills leave out amounts that are zero or repeat another row, and keep taxed and exempt values apart.
 function BillTotals({s,net,te}:{s:Invoice,net:number,te:boolean}){
  const d=s.draft,r=s.result,paise=(x?:string)=>Math.round(Number(x||0)*100)
  const exempt=r.lines.reduce((n,l,i)=>isExempt(s,i)?n+l.base:n,0),taxed=r.lines.some((_,i)=>!isExempt(s,i))
- const rows:[string,number,boolean][]=[['Gross',r.gross,true],['Hamali',paise(d.hamali),false],['Freight',paise(d.freight),false],['Other charges',paise(d.otherCharges),false],['Discount',-r.discount,false],
+ const adjusted=[paise(d.hamali),paise(d.freight),paise(d.otherCharges),r.discount].some(Boolean)
+ const rows:[string,number,boolean][]=[['Gross',adjusted?r.gross:0,false],['Hamali',paise(d.hamali),false],['Freight',paise(d.freight),false],['Other charges',paise(d.otherCharges),false],['Discount',-r.discount,false],
   ['Taxable value',r.base-exempt,taxed],['Exempt value',taxed?exempt:0,false],['CGST',r.cg,taxed&&d.tax==='Local'],['SGST',r.sg,taxed&&d.tax==='Local'],['IGST',r.ig,taxed&&d.tax==='Interstate'],['Round-off',r.rounding,false],['Total',r.total,true],
-  ['Cash',r.cash,false],['UPI',r.upi,false],['Card',r.card,false],['Due at sale',r.due,true],...(net!==r.due?[['Balance now',net,true]] as [string,number,boolean][]:[])]
+  ['Cash',r.cash,false],['UPI',r.upi,false],['Card',r.card,false],['Due at sale',r.due,false],...(net!==r.due?[['Balance now',net,true]] as [string,number,boolean][]:[])]
  return <div className="invoiceTotals">{rows.filter(([,v,always])=>v||always).map(([k,v])=><div key={k} className={k==='Total'?'billGrand':undefined}><span>{te?teLabels[k]||k:k}</span><b>{fmt(v||0)}</b></div>)}</div>
 }
 const copies={original:['Original for recipient'],duplicate:['Duplicate for transporter'],triplicate:['Triplicate for supplier'],both:['Original for recipient','Duplicate for transporter'],three:['Original for recipient','Duplicate for transporter','Triplicate for supplier']}
@@ -53,10 +53,12 @@ function BillPage({bill:{s,status,net,events},name,te,small,account,footer,next}
  const office=useContext(Office),prefs=office.invoice,bank=office.details,contacts=office.contacts||[]
  const shared=s.result.lines.reduce((n,l)=>n+l.share,0)
  const d=s.draft,t=(en:string,tel:string)=>te?tel:en
- const recipient=name===copies.original[0]
- const qr=!recipient||status==='Cancelled'||status==='Returned'?'':paymentUri(prefs.id,s.shop,net,s.number)
- const local=d.tax==='Local',taxed=d.lines.some((_,i)=>!isExempt(s,i)),mixed=taxed&&d.lines.some((_,i)=>isExempt(s,i)),charged=d.lines.some((_,i)=>lineCharge(s,i)!==0)
- const heads=[t('Product / HSN / Batch','వస్తువు / HSN / బ్యాచ్'),t('Qty','పరిమాణం'),t('Rate','ధర')+(taxed&&d.inclusive?t(' (incl. GST)',' (GST సహా)'):''),charged?t('Discount / charges','తగ్గింపు / ఖర్చులు'):t('Discount','తగ్గింపు'),...(taxed?[mixed?t('Value','విలువ'):t('Taxable','పన్ను విలువ'),local?'CGST / SGST':'IGST']:[]),t('Amount','మొత్తం')]
+ const local=d.tax==='Local',taxed=d.lines.some((_,i)=>!isExempt(s,i)),mixed=taxed&&d.lines.some((_,i)=>isExempt(s,i)),charged=d.lines.some((_,i)=>lineCharge(s,i)!==0),reduced=s.result.lines.some(l=>l.cut+l.share>0)
+ const extra=reduced?charged?t('Discount / charges','తగ్గింపు / ఖర్చులు'):t('Discount','తగ్గింపు'):charged?t('Charges','ఖర్చులు'):''
+ // The note names only what this bill has.
+ const named=([[shared,'bill discount of '+fmt(shared),'బిల్లు తగ్గింపు'],[Number(d.freight),'freight','రవాణా'],[Number(d.hamali),'hamali','హమాలి'],[Number(d.otherCharges),'other charges','ఇతర ఖర్చులు']] as [number,string,string][]).filter(x=>x[0]).map(x=>te?x[2]:x[1])
+ const listed=te?named.join(', '):named.length>1?named.slice(0,-1).join(', ')+' and '+named.at(-1):named[0]||''
+ const heads=[t('Product / HSN / Batch','వస్తువు / HSN / బ్యాచ్'),t('Qty','పరిమాణం'),t('Rate','ధర')+(taxed&&d.inclusive?t(' (incl. GST)',' (GST సహా)'):''),...(extra?[extra]:[]),...(taxed?[mixed?t('Value','విలువ'):t('Taxable','పన్ను విలువ'),local?'CGST / SGST':'IGST']:[]),t('Amount','మొత్తం')]
  const place=d.place&&t('Place of supply','సరఫరా స్థలం')+' '+placeText(d.place)
  return <div className={'billBody'+(next?' nextCopy':'')} data-bill={s.number}>
  <div className="billTitle"><h3>{invoiceTitle(s)}</h3><Office.Provider value={{...office,official:!!s.official}}><TrialLabel/></Office.Provider>{status==='Cancelled'&&<strong className="billVoid">{t('CANCELLED · DO NOT PAY','రద్దు చేయబడింది · చెల్లించవద్దు')}</strong>}<span>{name}</span></div>
@@ -67,19 +69,18 @@ function BillPage({bill:{s,status,net,events},name,te,small,account,footer,next}
  <div className="saleScroll"><table className={taxed?'taxed':'untaxed'}><thead><tr>{heads.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>
  {d.lines.map((l,i)=>{const x=s.details[i],r=s.result.lines[i],less=r.cut+r.share,more=lineCharge(s,i),free=isExempt(s,i)
  const detail=printedDetails(x),rate=partRate(s,i)
- const cells=[l.quantity+' '+x.unit,l.rate,charged?<span>{r.cut>0&&<>{t('Item','వస్తువు')} −{fmt(r.cut)}<br/></>}{r.share>0&&<>{t('Bill','బిల్లు')} −{fmt(r.share)}<br/></>}{more>0&&'+'+fmt(more)}</span>:r.share>0?<span>{r.cut>0&&<>{t('Item','వస్తువు')} −{fmt(r.cut)}<br/></>}{t('Bill','బిల్లు')} −{fmt(r.share)}</span>:fmt(less),...(taxed?[fmt(r.base),free?t('Exempt','పన్ను లేదు'):local?<span>{rate} {fmt(r.cg)}<br/>{rate} {fmt(r.sg)}</span>:<span>{rate} {fmt(r.ig)}</span>]:[]),fmt(r.total)]
+ const cells=[l.quantity+' '+x.unit,l.rate,...(!extra?[]:[!less&&!more?'':charged?<span>{r.cut>0&&<>{t('Item','వస్తువు')} −{fmt(r.cut)}<br/></>}{r.share>0&&<>{t('Bill','బిల్లు')} −{fmt(r.share)}<br/></>}{more>0&&'+'+fmt(more)}</span>:r.share>0?<span>{r.cut>0&&<>{t('Item','వస్తువు')} −{fmt(r.cut)}<br/></>}{t('Bill','బిల్లు')} −{fmt(r.share)}</span>:'−'+fmt(less)]),...(taxed?[fmt(r.base),free?t('Exempt','పన్ను లేదు'):local?<span>{rate} {fmt(r.cg)}<br/>{rate} {fmt(r.sg)}</span>:<span>{rate} {fmt(r.ig)}</span>]:[]),fmt(r.total)]
  return <tr key={i}><td><b>{x.name}</b><br/> {x.sku} {x.hsn&&' · HSN '+x.hsn}{detail&&detail.split(' · ').map(x=><span className={/^(Mfg|Exp) /.test(x)?'oneLine':undefined} key={x}>{' · '+(te?x.replace(/^Mfg /,'తయారీ ').replace(/^Exp /,'గడువు '):x)}</span>)}</td>
  {cells.map((value,j)=><td key={j} data-label={heads[j+1]}>{value}</td>)}</tr>})}
  </tbody></table></div>
  <div className="billTail"><BillTotals s={s} net={net} te={te}/>
  <div className="billNotes"><p className="billWords">{amountInWords(s.result.total)}</p>
  {taxed&&!small&&<table className="hsnSummary"><thead><tr>{['HSN','GST',mixed?t('Value','విలువ'):t('Taxable','పన్ను విలువ'),...(local?['CGST','SGST']:['IGST']),t('Total tax','మొత్తం పన్ను')].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>
- {taxSummary(s).map(r=><tr key={r.hsn+r.rate}><td>{r.hsn}</td><td>{Number(r.rate)?r.rate+'%':t('Exempt','పన్ను లేదు')}</td><td>{fmt(r.base)}</td>{local?<><td>{fmt(r.cg)}</td><td>{fmt(r.sg)}</td></>:<td>{fmt(r.ig)}</td>}<td>{fmt(r.cg+r.sg+r.ig)}</td></tr>)}</tbody></table>}
- {charged&&<p className="billCharges">{t((shared>0?'The bill discount of '+fmt(shared)+', freight':'Freight')+', hamali and other charges are shared across items by value'+(taxed?' and include GST at each item’s rate.':'.'),shared>0?'బిల్లు తగ్గింపు, రవాణా, హమాలి, ఖర్చులు విలువ ప్రకారం పంచబడ్డాయి.':'రవాణా, హమాలి, ఇతర ఖర్చులు వస్తువుల విలువ ప్రకారం పంచబడ్డాయి.')}</p>}
+ {taxSummary(s).map(r=><tr key={r.hsn+r.rate}><td>{r.hsn}</td><td>{Number(r.rate)?r.rate+'%':t('Exempt','పన్ను లేదు')}</td><td>{fmt(r.base)}</td>{(local?[r.cg,r.sg,r.cg+r.sg]:[r.ig,r.ig]).map((x,j)=><td key={j}>{x?fmt(x):'—'}</td>)}</tr>)}</tbody></table>}
+ {charged&&<p className="billCharges">{te?listed+' విలువ ప్రకారం పంచబడ్డాయి.':'The '+listed+(named.length>1?' are':' is')+' shared across items by value'+(taxed?' and GST is included at each item’s rate.':'.')}</p>}
  {prefs.bank&&account&&net>0&&<p className="billBank">{t('Bank','బ్యాంకు')} · {[bank?.bank,bank?.branch,'A/c '+account,bank?.ifsc&&'IFSC '+bank.ifsc].filter(Boolean).join(' · ')}</p>}
  {footer&&<div className="customNote">{footer}</div>}</div>
- <div className="billSign">{qr&&<><QRCodeSVG value={qr} level="M" marginSize={4} size={128}/><p>{t('Pay balance by UPI','UPI ద్వారా బాకీ చెల్లించండి')}<br/><b>{fmt(net)}</b><br/>{prefs.id}</p></>}
- <p>{t('For','తరఫున')} {s.shop}<br/><br/>{t('Authorised signature','అధీకృత సంతకం')}</p></div></div>
+ <div className="billSign"> <p>{t('For','తరఫున')} {s.shop}<br/><br/>{t('Authorised signature','అధీకృత సంతకం')}</p></div></div>
  </div>
 }
 export function Copy({s,status,autoPrint,net,v}:Omit<Bill,'events'>&{autoPrint?:boolean,v?:View}){

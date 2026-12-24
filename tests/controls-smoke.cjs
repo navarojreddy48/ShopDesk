@@ -71,6 +71,8 @@ async function run(){
  const bill=await p.locator('.billBody').innerText()
  for(const text of ['Tax Invoice','Original for recipient','FL/2026/114','Telangana (36)','Reverse charge: No','Rupees six hundred and thirty only'.replace(' and',''),'Authorised signature'])assert.ok(bill.includes(text),text)
  assert.ok(bill.includes('Contact: 0000000001 | 0000000002'),'both contacts')
+ // Nothing is printed for amounts this bill does not have.
+ for(const text of ['₹0.00','Discount','Charges','Freight','Hamali','Due at sale','Gross','Round-off'])assert.ok(!bill.includes(text),text)
  assert.ok(!bill.includes('A/c'),'a paid bill does not ask for a transfer')
  await shot('invoice')
  for(const [paper,pages] of [['Half',1],['A4',1],['A5',1],['80',1]]){

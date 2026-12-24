@@ -127,11 +127,11 @@ Missing costs suppress affected profit estimates. Older imported bills contribut
 
 ## ShopDesk Phase 6 · Sales invoice setup
 
-Close and reopen ShopDesk with Open ShopDesk.cmd. Save your business name and GSTIN first. In Business → Invoice printing choose **Half A4 for retail, full A4 for wholesale**, A4, A5 or 80 mm receipt, English or తెలుగు, and a PNG or JPEG logo up to 1 MB. Enter your own UPI ID only after checking it. Save invoice preferences. Clear the ID to disable the code.
+Close and reopen ShopDesk with Open ShopDesk.cmd. Save your business name and GSTIN first. In Business → Invoice printing choose **Half A4 for retail, full A4 for wholesale**, A4, A5 or 80 mm receipt, English or తెలుగు, and a PNG or JPEG logo up to 1 MB. Save invoice preferences.
 
 Settings are saved with your records and included in backups. Tick Print bank details to add them to invoices that still have a balance. Product names, addresses and customer names print as recorded. Windows needs a Telugu font such as Nirmala UI.
 
-Open a ShopDesk sales invoice, select language and paper if needed, and press Ctrl+P. Check the preview and select matching paper in the printer driver. The receipt page is as long as the bill. Set the printer driver to roll paper or a custom length if it cuts early. The payment QR uses the outstanding amount for this bill at print time. Reprint after collections or returns. Verify payee and amount before paying. No automatic payment confirmation or posting occurs. The sample arrow is a test image and test@invalid is a dummy ID.
+Open a ShopDesk sales invoice, select language and paper if needed, and press Ctrl+P. Check the preview and select matching paper in the printer driver. The receipt page is as long as the bill. Set the printer driver to roll paper or a custom length if it cuts early. Bills do not print a UPI payment code.
 
 ### Half-page retail bills
 
@@ -145,6 +145,8 @@ Enter both shop mobile numbers under Business details. They print on every bill,
 
 ### Discounts on a bill
 
+A bill prints only what applies to it. The discount column, freight, hamali, other charges, round-off and due appear only when they have an amount. **Gross** appears only when a discount or charge changes it.
+
 **Item** is the discount entered for that item. **Bill** is its share of the discount entered for the whole bill, divided by value after item discounts. Freight, hamali and other charges are shared the same way.
 
 ### Correcting an official bill
@@ -155,8 +157,8 @@ Official bills cannot be edited after they are saved. Open the bill from View Sa
 
 Open GST reports → GST verification and choose the year or month. Check the flagged references against the original records. The report checks standard GSTIN patterns and checksums, purchase review GSTINs, sales HSN length, supply treatment, duplicate sale references within the selected period and recalculated sale amounts. A flag can require manual review, including for unregistered suppliers. No HSN classification, rate certification, registration lookup or filing is performed. Use [GST Search Taxpayer](https://tutorial.gst.gov.in/userguide/taxpayersdashboard/Search_Taxpayer.htm) for registration checks.
 
-These features apply to ShopDesk sales invoices. Imported archive copies and supplier documents keep their existing print formats. Documents keep the test-copy label until official billing starts. The UPI code is for payment only.
+These features apply to ShopDesk sales invoices. Imported archive copies and supplier documents keep their existing print formats. Documents keep the test-copy label until official billing starts.
 
 ### Checks
 
-Version 0.20.1 passed 171 automated tests, the screen workflow and the desktop runs. An earlier Electron run used an isolated workspace and verified logo upload, GST flags, preview, Excel and PDF export. Each single-item PDF had one page and a decodable QR for FR/1 and INR 2.00. No physical printer or live payment was tested.
+Version 0.20.2 passed 171 automated tests, the screen workflow and the desktop runs. An earlier Electron run used an isolated workspace and verified logo upload, GST flags, preview, Excel and PDF export. Each single-item PDF had one page. No physical printer or live payment was tested.

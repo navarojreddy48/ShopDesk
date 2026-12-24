@@ -66,14 +66,11 @@ test('month of credit uses original HSN, unit, rate and taxes with signed roundi
  assert.deepEqual(r.difference,[0n,0n,0n,0n]);assert.deepEqual(gstReport(v,'').output,r.difference)
 })
 
-require('node:test')('Offline GST checks and UPI links',()=>{
- const {validGST,paymentUri,issues}=require('../build/shared/invoiceChecks')
+require('node:test')('Offline GST checks',()=>{
+ const {validGST,issues}=require('../build/shared/invoiceChecks')
  const assert=require('node:assert/strict')
  assert.ok(validGST('27AAPFU0939F1ZV'))
  assert.ok(!validGST('27AAPFU0939F1ZA'))
- assert.equal(paymentUri('demo@upi','Demo',0,'FR/1'),'')
- assert.equal(paymentUri('bad','Demo',100,'FR/1'),'')
- assert.equal(paymentUri('demo@upi','A & B',12345,'FR/1'),'upi://pay?pa=demo%40upi&pn=A%20%26%20B&am=123.45&cu=INR&tn=Invoice%20FR%2F1')
  const flags=issues({gstin:'27AAPFU0939F1ZV',draft:{tax:'Local',place:'36 Telangana',lines:[{}]},details:[{}]})
  assert.ok(flags.some(x=>x.includes('HSN'))&&flags.some(x=>x.includes('IGST')))
 })

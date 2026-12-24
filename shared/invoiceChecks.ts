@@ -26,8 +26,3 @@ export function issues(s:Invoice){
  }catch{out.push('Unable to recalculate invoice')}
  return out
 }
-export const validVpa=(v:string)=>/^[a-z0-9][a-z0-9._-]{1,127}@[a-z][a-z0-9.-]{1,63}$/i.test(v)
-export function paymentUri(id:string,name:string,due:number,ref:string){
- if(!validVpa(id)||!name.trim()||!Number.isSafeInteger(due)||due<=0)return ''
- return 'upi://pay?pa='+encodeURIComponent(id)+'&pn='+encodeURIComponent(name)+'&am='+(due/100).toFixed(2)+'&cu=INR&tn='+encodeURIComponent('Invoice '+ref)
-}

@@ -45,7 +45,7 @@ async function check(){
  await click('Back to dashboard')
  await click('Business');await fill('start','2025');await click('Add or select year');await see('Financial year selected');await fill('gstin','36ABCDEFGHIJKLM');await fill('address','Sample address');await click('Save business details');await see('Business details saved')
  if(process.env.SHOP_PRINT_TEST){
-  await fill('payeeVpa','test@invalid')
+  assert.equal(await p.locator('[name=payeeVpa]').count(),0)
   const buffer=await p.locator('button svg').first().screenshot()
   await p.locator('input[accept="image/png,image/jpeg"]').setInputFiles({name:'sample.png',mimeType:'image/png',buffer})
   await see('Remove logo')

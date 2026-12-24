@@ -2,7 +2,7 @@
 
 ShopDesk is a Windows desktop billing application for agricultural retailers and wholesalers. A single owner can manage fertilizer, seed, pesticide and other product sales, receive purchases, track stock by batch, collect dues and review performance by financial year. Records are stored locally in SQLite.
 
-**Version 0.20.1.** Every document is marked as a test copy until the owner completes **Start official billing**, which records the accountant's approval. See the [release notes](docs/release-notes-0.20.1.md). GST checks run offline and do not establish registration, certify tax treatment or submit returns.
+**Version 0.20.2.** Every document is marked as a test copy until the owner completes **Start official billing**, which records the accountant's approval. See the [release notes](docs/release-notes-0.20.2.md). GST checks run offline and do not establish registration, certify tax treatment or submit returns.
 
 [Quick start](#quick-start) · [Feature guide](#feature-guide) · [Keyboard shortcuts](#keyboard-shortcuts) · [Owner guide](docs/owner-guide.md) · [Backup and recovery](#backup-and-recovery)
 
@@ -97,7 +97,7 @@ The dashboard shows sales, purchases, collections, receivables, payables, held b
 
 Under **Business → Invoice printing**, upload a PNG or JPEG logo, choose English or తెలుగు and set A4, A5 or 80 mm thermal paper. Sales invoices support a custom footer, print preview, PDF and Excel export. Telugu changes labels while preserving names as entered.
 
-An optional UPI ID enables a payment QR for the remaining invoice balance. Verify the recipient before sharing and reprint after a balance change. Payments require manual confirmation. The QR does not post a collection. Paper, language, logo, UPI and bank-detail settings are saved with the records and included in backups.
+Bills do not print a UPI payment code. UPI remains a payment method. Paper, language, logo and bank-detail settings are saved with the records and included in backups.
 
 Invoices show their title (Tax Invoice or Bill of Supply), state code, licence number, amount in words, an HSN tax summary on A4 and A5, and original, duplicate or triplicate copies. After official billing starts, a GST bill cannot be saved with a missing HSN or rate. **GST reports → HSN & rates** lists products for the accountant to check. ShopDesk never changes a rate.
 
