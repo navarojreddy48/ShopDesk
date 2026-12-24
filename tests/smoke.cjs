@@ -211,7 +211,7 @@ async function check(){
  assert.equal(pdf[0],'%PDF');assert.ok(pdf[1]>1000);console.log('PASS sale, invoice history and A4 PDF rendering',pdf[1])
  await click('Return items');await fill('entryDate','2025-08-02');await fill('memo','Returned intact')
  await click('Return all remaining');await click('Review entry');await click('Confirm entry')
- await see('Record refund');await click('View document');await see('Credit note · CN/2025/000001')
+ await see('Record refund');await click('View document');await see('Credit note no. CN/2025/000001');await see('Total credit');await p.getByText(/Authorised signature/).first().waitFor()
  const creditPdf=await app.evaluate(async({BrowserWindow})=>{
  const data=await BrowserWindow.getAllWindows()[0].webContents.printToPDF({pageSize:'A4',preferCSSPageSize:true})
  return [data.subarray(0,4).toString(),data.length]

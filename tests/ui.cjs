@@ -95,7 +95,7 @@ async function run(){
  await see('TEST COPY · NOT FOR TAX USE');await click('Back to dashboard');await click('View Sales');await click('Open');await see('TEST COPY · NOT FOR TAX USE')
  await click('Return items');await fill('entryDate','2025-08-02');await fill('memo','Returned intact')
  await click('Return all remaining');await click('Review entry');await click('Confirm entry')
- await see('Record refund');await click('View document');await see('Credit note · CN/2025/000001')
+ await see('Record refund');await click('View document');await see('Credit note no. CN/2025/000001');await see('Total credit');await screen.findByText(/Authorised signature/)
  await click('Back to sale');await click('Record refund');await fill('entryDate','2025-08-03');await fill('memo','Cash paid')
  await click('Review entry');await click('Confirm entry');await see('Returned · Settled')
  await click('Back to dashboard');await click('GST reports');await see('Register totals');await click('HSN summary');await see('1234 / No GSTIN')

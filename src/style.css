@@ -856,6 +856,7 @@ dialog.purchaseProductEditor{width:min(880px,96vw);max-height:92vh;padding:0}
 .billSheet .billBody .invoiceTotals{font-size:inherit;max-width:none;margin:3mm 0;gap:0 5mm}
 .billSheet .billBody .invoiceTotals>div{background:none;padding:1mm 0}
 .billSheet .billBody .invoiceTotals>.billGrand{font-weight:bold;border-block:1.5px solid}
+.billSheet .billBody .invoiceTotals>.billGrand:last-child{grid-column-end:-1}
 .billSign{border-bottom:none;align-items:flex-end}
 .billSign svg{width:30mm;height:30mm;flex:none}
 .billSign p:last-child{border-top:1px solid;padding-top:1mm;margin-top:9mm}

@@ -96,5 +96,5 @@ export function Dashboard({v,go,change,logout,lock,open}:{lock:()=>void,open:(i:
  {!!v.originals?.length&&<div className="liveStrip"><strong>FY {year}–{year+1} · Net sales {money(r.total.sales-r.total.credits)}</strong><button onClick={()=>go('Invoices')}>{v.originals.filter(x=>x.type==='SV').length} original sales</button><button onClick={()=>go('View Purchases')}>{v.originals.filter(x=>x.type==='DR').length} goods receipts</button><button onClick={()=>go('Products')}>{v.inventory!.products.length} products</button><button onClick={()=>go('Account Master')}>{v.book!.people.length} contacts</button></div>}
  <h2>System Modules</h2>
  <div className="modules">{groups.map(([name,Icon,color,links])=><article key={name}><h3><Icon className={color}/>{name}</h3>{links.map(n=><button key={n} onClick={()=>go(n)}>{n}<ArrowUpRight size={15}/></button>)}</article>)}</div>
- <footer>ShopDesk 0.19.1 · Local database</footer></main></div>
+ <footer>ShopDesk 0.19.2 · Local database</footer></main></div>
 }
